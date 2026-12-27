@@ -1,0 +1,3269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>和差問題(二)</title>
+
+  <!-- Tailwind CSS CDN（單一檔案無須建置，可直接部署於 GitHub Pages） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- 清晰易讀字體（繁體中文 Noto Sans TC + Inter） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      /* 由 visualViewport 動態同步，確保平板橫直向皆不被瀏覽器工具列遮擋 */
+      --app-dvh: 100dvh;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: var(--app-dvh);
+      max-height: var(--app-dvh);
+      overflow: hidden;
+      font-family: "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 底部安全區域適配（iPad / 平板 Safari 底部防遮擋） */
+    .pb-safe {
+      padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
+    }
+
+    /* 特教無障礙觸控熱區最小 44x44px */
+    .tap-target {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    /* 防止觸控拖拉線段與滑桿時觸發平板頁面捲動 */
+    .touch-none-el {
+      touch-action: none;
+    }
+
+    /* 允許容器順暢滾動（支援滑鼠滾輪與平板觸控滑動） */
+    .smooth-scroll {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    /* 鷹架視覺光暈提示動畫 */
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85), 0 0 0 4px rgba(245, 158, 11, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.2), 0 0 22px 6px rgba(245, 158, 11, 0.75);
+      }
+    }
+    .hint-glow {
+      animation: hintPulse 1.3s ease-in-out infinite !important;
+      position: relative;
+      z-index: 25;
+    }
+
+    /* 鎖定差價斜紋視覺，強化「固定不變」的空間心像 */
+    .locked-diff-pattern {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.16),
+        rgba(255, 255, 255, 0.16) 7px,
+        transparent 7px,
+        transparent 14px
+      );
+    }
+
+    /* 差價移除後的淡出動畫 */
+    @keyframes slideOutTray {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-6px) scale(0.95); opacity: 0.9; }
+    }
+    .tray-badge-anim {
+      animation: slideOutTray 0.35s ease-out;
+    }
+
+    /* 標準直式分數元件（保留符合特教規範） */
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      line-height: 1.05;
+      margin: 0 0.2em;
+    }
+    .math-frac .num {
+      border-bottom: 2px solid currentColor;
+      padding: 0 0.25em 0.08em;
+    }
+    .math-frac .den {
+      padding: 0.08em 0.25em 0;
+    }
+
+    /* 柔和細緻捲動條 */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- 受試者登入 / 訪客模式雙軌覆蓋層                                          -->
+  <!-- ===================================================================== -->
+  <div id="login-overlay" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-2 border-slate-200 p-6 sm:p-7 flex flex-col gap-5">
+      <div class="text-center flex flex-col items-center gap-2">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-3xl shadow-sm">
+          📏
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">差不變探索站</h1>
+        <p class="text-sm font-bold text-slate-600">國小六年級數學・差不變線段與應用教材</p>
+      </div>
+
+      <!-- 正式研究模式（需輸入學生代碼） -->
+      <div class="bg-blue-50/80 rounded-2xl border-2 border-blue-200 p-4 flex flex-col gap-3">
+        <label for="input-student-id" class="text-sm font-black text-blue-900 flex items-center gap-1.5">
+          <span>🪪</span><span>正式練習模式（請輸入學生代碼）</span>
+        </label>
+        <input
+          id="input-student-id"
+          type="text"
+          autocomplete="off"
+          placeholder="例如：S01 或 601-05"
+          class="w-full px-4 py-3 rounded-xl border-2 border-blue-300 focus:border-blue-600 focus:outline-none text-lg font-extrabold text-slate-900 bg-white"
+        />
+        <p id="login-error-msg" class="hidden text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5">
+          請先輸入學生代碼，或點選下方「訪客模式」開始練習喔！
+        </p>
+        <button
+          id="btn-start-formal"
+          type="button"
+          class="tap-target w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-base sm:text-lg shadow-md transition"
+        >
+          🚀 確認代碼並開始探索
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="h-px flex-1 bg-slate-200"></div>
+        <span class="text-xs font-extrabold text-slate-400">或</span>
+        <div class="h-px flex-1 bg-slate-200"></div>
+      </div>
+
+      <!-- 訪客模式（不紀錄歷程亦不上傳） -->
+      <button
+        id="btn-start-guest"
+        type="button"
+        class="tap-target w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 border-2 border-slate-300 font-extrabold text-sm sm:text-base transition flex items-center justify-center gap-2"
+      >
+        <span>👀</span><span>訪客模式（不輸入編號・不記錄歷程）</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 頂部導覽與功能列（模式切換 + 提示 / 撤銷 / 重置 + 教師隱藏入口）           -->
+  <!-- ===================================================================== -->
+  <header class="shrink-0 bg-white border-b-2 border-slate-200 shadow-sm px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <!-- 左上角標題（2.5 秒內連點 5 次開啟教師隱藏備援面板） -->
+    <button
+      id="teacher-secret-trigger"
+      type="button"
+      class="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition text-left"
+      title="差不變探索站"
+    >
+      <span class="text-xl sm:text-2xl">📏</span>
+      <div class="leading-tight">
+        <div class="text-sm sm:text-base font-black text-slate-900">差不變探索站</div>
+        <div id="header-user-badge" class="text-[11px] font-bold text-slate-500">尚未登入</div>
+      </div>
+    </button>
+
+    <!-- 四個學習階段切換頁籤 -->
+    <nav class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full py-0.5" aria-label="學習階段切換">
+      <button data-stage="1A" class="stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        👧 1A 基礎年齡
+      </button>
+      <button data-stage="1B" class="stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        ⏳ 1B 進階年齡
+      </button>
+      <button data-stage="2" class="stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        🍔 2 單點與套餐
+      </button>
+      <button data-stage="3" class="stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        🎲 3 總價推單點
+      </button>
+    </nav>
+
+    <!-- 右側核心功能按鈕（提示 / 撤銷 / 重置） -->
+    <div class="flex items-center gap-1.5">
+      <button
+        id="btn-hint"
+        type="button"
+        class="tap-target px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-2 border-amber-400 font-black text-xs sm:text-sm transition flex items-center gap-1"
+      >
+        <span>✨</span><span>提示</span>
+      </button>
+      <button
+        id="btn-undo"
+        type="button"
+        class="tap-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm transition flex items-center gap-1"
+      >
+        <span>↩️</span><span class="hidden sm:inline">撤銷</span>
+      </button>
+      <button
+        id="btn-reset"
+        type="button"
+        class="tap-target px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm transition flex items-center gap-1"
+      >
+        <span>🔄</span><span class="hidden sm:inline">重置</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 中央主工作區（桌機／平板橫向左右雙欄獨立捲動；直向整區順暢上下捲動）        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden smooth-scroll">
+
+    <!-- 左側欄：題目情境 + 非阻斷預測 + 獨立色彩數量卡 + 觀察紀錄表 + 自我解釋 -->
+    <section class="w-full lg:w-[37%] xl:w-[35%] lg:h-full lg:overflow-y-auto smooth-scroll flex flex-col gap-2.5 shrink-0 pr-0.5">
+
+      <!-- 題目情境卡片 -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-3 sm:p-3.5 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="trial-badge" class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-black text-xs">
+            第 1 / 4 題
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-prev-trial" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 border border-slate-300 font-extrabold text-xs text-slate-700">
+              ◀ 上一題
+            </button>
+            <button id="btn-next-trial" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 font-extrabold text-xs text-slate-700">
+              下一題 ▶
+            </button>
+          </div>
+        </div>
+        <div id="problem-prompt" class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+          題目載入中…
+        </div>
+      </div>
+
+      <!-- 非阻斷式選填預測區（不回答也可直接操作教具） -->
+      <div id="prediction-card" class="bg-amber-50/85 rounded-2xl border-2 border-amber-200 p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-amber-900">🔮 先猜猜看（選填，不選也能直接操作）</span>
+          <span id="pred-chosen-tag" class="hidden text-[11px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">✓ 已記下預測</span>
+        </div>
+        <p id="prediction-question" class="text-xs sm:text-sm font-bold text-slate-800"></p>
+        <div id="prediction-options" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- 同步數量表徵卡片（採獨立色彩卡片，絕不直接呈現 ＋ － ＝ ÷ 算式） -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-2.5 sm:p-3 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-slate-600">📊 同步數量觀察</span>
+          <span id="sync-subtitle" class="text-[11px] font-bold text-slate-500">觀察三個數量的關係</span>
+        </div>
+        <div id="sync-cards-container" class="grid grid-cols-3 gap-2 text-center"></div>
+      </div>
+
+      <!-- 累積觀察紀錄表 -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-2.5 sm:p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="obs-table-title" class="text-xs sm:text-sm font-black text-slate-800">📋 觀察紀錄表</span>
+          <button
+            id="btn-clear-table"
+            type="button"
+            class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-[11px] transition"
+            title="清空本階段紀錄表"
+          >
+            🗑️ 清空表
+          </button>
+        </div>
+        <div class="overflow-x-auto max-h-44 overflow-y-auto smooth-scroll rounded-xl border border-slate-200">
+          <table class="w-full text-center border-collapse text-xs sm:text-sm">
+            <thead id="obs-table-head" class="bg-slate-100 sticky top-0 z-10 text-slate-700 font-black"></thead>
+            <tbody id="obs-table-body" class="divide-y divide-slate-200 font-extrabold text-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 自我解釋引導條 -->
+      <div class="bg-indigo-50 rounded-2xl border-2 border-indigo-200 p-2.5 sm:p-3 flex items-start gap-2">
+        <span class="text-lg shrink-0">💬</span>
+        <p id="self-explain-text" class="text-xs sm:text-sm font-bold text-indigo-950 leading-snug"></p>
+      </div>
+    </section>
+
+    <!-- 右側欄：回饋橫幅 + 動態互動操作區（支援滑鼠滾輪與觸控捲動，絕不裁切） -->
+    <section class="flex-1 min-w-0 lg:h-full lg:overflow-y-auto smooth-scroll flex flex-col gap-2.5">
+      <!-- 即時提示／回饋橫幅 -->
+      <div id="feedback-banner" class="hidden shrink-0 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm">
+        <span id="feedback-banner-text"></span>
+        <button id="btn-close-banner" type="button" class="px-2 py-0.5 rounded-lg bg-white/70 hover:bg-white text-xs font-black shrink-0">✕</button>
+      </div>
+
+      <!-- 動態操作舞台 -->
+      <div id="interactive-stage-panel" class="flex-1 bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-3 sm:p-4 flex flex-col gap-3">
+        <!-- 由 JS 依階段渲染 -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 底部教具列與檢核按鈕（含平板安全區適配）                                  -->
+  <!-- ===================================================================== -->
+  <footer class="shrink-0 bg-white border-t-2 border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] px-2.5 sm:px-4 pt-2 pb-safe z-30">
+    <div id="bottom-dock" class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- 由 JS 依階段渲染控制按鈕與檢核按鈕 -->
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 答對高對比討論彈窗（回顧完整差不變心像 + 回到操作 / 下一題）               -->
+  <!-- ===================================================================== -->
+  <div id="success-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-white rounded-3xl border-4 border-emerald-500 shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-3xl shrink-0">
+          🎉
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-emerald-800">太棒了！觀察得非常清楚！</h2>
+          <p id="modal-praise" class="text-sm font-bold text-slate-700 mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- 雙線段差異對照回顧圖（不含算式，引導學生口語說出） -->
+      <div class="bg-slate-50 rounded-2xl border-2 border-slate-200 p-3.5 flex flex-col gap-2.5">
+        <div id="modal-diff-text" class="text-center text-sm sm:text-base font-black text-emerald-800"></div>
+
+        <!-- 上條：較大數量（紫） -->
+        <div class="flex items-center gap-2">
+          <span id="modal-top-name" class="w-16 text-right text-xs font-black text-purple-800 shrink-0 truncate"></span>
+          <div class="flex-1 h-10 bg-slate-200/70 rounded-xl overflow-hidden flex items-center">
+            <div id="modal-bar-top-base" class="h-full bg-purple-600 text-white text-xs font-black flex items-center justify-center tabular-nums overflow-hidden"></div>
+            <div id="modal-bar-top-diff" class="h-full bg-emerald-500 locked-diff-pattern text-white text-xs font-black flex items-center justify-center tabular-nums overflow-hidden" style="border-left: 2px solid #94a3b8;"></div>
+          </div>
+        </div>
+
+        <!-- 下條：較小數量（藍） -->
+        <div class="flex items-center gap-2">
+          <span id="modal-bot-name" class="w-16 text-right text-xs font-black text-blue-800 shrink-0 truncate"></span>
+          <div class="flex-1 h-10 bg-slate-200/70 rounded-xl overflow-hidden flex items-center">
+            <div id="modal-bar-bot" class="h-full bg-blue-600 text-white text-xs font-black flex items-center justify-center tabular-nums overflow-hidden"></div>
+          </div>
+        </div>
+
+        <div id="modal-extra-note" class="hidden text-center text-xs font-black text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl py-1.5 px-2"></div>
+
+        <div class="bg-indigo-50 rounded-xl border border-indigo-200 px-3 py-2 text-xs sm:text-sm font-bold text-indigo-950 flex items-start gap-2">
+          <span>🗣️</span>
+          <span id="modal-reflection"></span>
+        </div>
+      </div>
+
+      <!-- 同時提供「回到操作討論」與「下一題」 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button
+          id="btn-modal-back"
+          type="button"
+          class="tap-target py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border-2 border-slate-300 font-black text-sm sm:text-base transition"
+        >
+          🔍 回到操作（師生討論）
+        </button>
+        <button
+          id="btn-modal-next"
+          type="button"
+          class="tap-target py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm sm:text-base shadow-md transition"
+        >
+          🚀 下一題
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 觸控數字鍵盤彈窗（供 1B 年齡差與階段 3 金額輸入共用）                    -->
+  <!-- ===================================================================== -->
+  <div id="keypad-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-white rounded-3xl border-2 border-indigo-300 shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <span id="keypad-target-label" class="text-sm font-black text-indigo-900 truncate">🔢 數字鍵盤</span>
+        <button id="btn-keypad-close" type="button" class="tap-target w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-600 shrink-0">✕</button>
+      </div>
+      <div id="keypad-display" class="w-full py-3 px-4 rounded-2xl bg-slate-100 border-2 border-slate-300 text-right text-3xl font-black text-slate-900 tabular-nums tracking-wider">
+        0
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-key="7" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">7</button>
+        <button data-key="8" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">8</button>
+        <button data-key="9" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">9</button>
+        <button data-key="4" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">4</button>
+        <button data-key="5" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">5</button>
+        <button data-key="6" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">6</button>
+        <button data-key="1" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">1</button>
+        <button data-key="2" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">2</button>
+        <button data-key="3" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">3</button>
+        <button data-key="clear" class="kp-btn tap-target py-3 rounded-2xl bg-rose-100 hover:bg-rose-200 active:scale-95 text-sm font-black text-rose-800 border border-rose-300">清除</button>
+        <button data-key="0" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">0</button>
+        <button data-key="back" class="kp-btn tap-target py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-lg font-black text-amber-900 border border-amber-300">⌫</button>
+      </div>
+      <button id="btn-keypad-confirm" type="button" class="tap-target w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-base shadow-md transition">
+        ✔️ 確認輸入
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 教師端隱藏研究紀錄備援面板（連點左上角標題 5 次開啟）                      -->
+  <!-- ===================================================================== -->
+  <div id="teacher-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-white rounded-3xl border-2 border-slate-300 shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">🛠️ 教師端研究數據備援面板</h2>
+          <p class="text-xs font-bold text-slate-500">差不變教材・毫秒級 Log RT 紀錄與 GAS 試算表同步</p>
+        </div>
+        <button id="btn-close-teacher-panel" type="button" class="tap-target w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700">✕</button>
+      </div>
+
+      <!-- 狀態摘要卡片 -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="rounded-2xl bg-blue-50 border border-blue-200 p-2.5">
+          <div class="text-[11px] font-bold text-blue-700">目前模式 / 代碼</div>
+          <div id="tp-student-status" class="text-sm font-black text-blue-950 truncate mt-0.5">-</div>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5">
+          <div class="text-[11px] font-bold text-slate-600">本機已存筆數</div>
+          <div id="tp-total-records" class="text-xl font-black text-slate-900 tabular-nums">0</div>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-2.5">
+          <div class="text-[11px] font-bold text-amber-800">待同步筆數</div>
+          <div id="tp-unsynced-records" class="text-xl font-black text-amber-900 tabular-nums">0</div>
+        </div>
+      </div>
+
+      <div id="tp-gas-status" class="text-xs font-bold rounded-xl px-3 py-2 bg-slate-100 text-slate-700"></div>
+      <div id="tp-action-msg" class="hidden text-xs font-extrabold rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800"></div>
+
+      <!-- 操作按鈕群 -->
+      <div class="flex flex-col gap-2">
+        <button id="btn-tp-sync" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow transition">
+          ☁️ 手動補傳未同步紀錄至試算表
+        </button>
+        <button id="btn-tp-export" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">
+          📥 一鍵匯出 CSV（UTF-8 BOM・Excel 不亂碼）
+        </button>
+        <button id="btn-tp-switch-user" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-black text-sm transition">
+          🪪 切換學生代碼 / 訪客模式
+        </button>
+
+        <!-- 二次確認清除本機紀錄（絕不使用 confirm()） -->
+        <div class="pt-1 border-t border-slate-200 mt-1">
+          <button id="btn-tp-clear-step1" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-black text-sm transition">
+            🗑️ 清除本機所有研究紀錄
+          </button>
+          <div id="tp-clear-confirm-box" class="hidden mt-2 p-3 rounded-2xl bg-rose-50 border-2 border-rose-400 flex flex-col gap-2">
+            <p class="text-xs font-black text-rose-900">⚠️ 確定要永久刪除本機所有已存紀錄嗎？（請確認已匯出 CSV 或已上傳試算表）</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-tp-clear-cancel" type="button" class="tap-target py-2 rounded-xl bg-white border border-slate-300 font-extrabold text-xs text-slate-700">取消</button>
+              <button id="btn-tp-clear-confirm" type="button" class="tap-target py-2 rounded-xl bg-rose-600 hover:bg-rose-700 font-black text-xs text-white">確定永久清除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 主應用程式邏輯（毫秒級研究紀錄 + 差不變四階段互動引擎）                   -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 【後台串接設定】Google Apps Script (GAS) Web App 網址
+    // 部署教學：將您的 GAS 專案部署為「網頁應用程式（任何人皆可存取）」後，
+    // 將取得的 https://script.google.com/macros/s/.../exec 貼在下方引號中。
+    // 若留空 ""，資料仍會安全儲存在本機 localStorage，可於教師面板匯出 CSV。
+    // =========================================================================
+    const GAS_WEB_APP_URL = "";
+
+    // 獨立於「和不變」教材的本機離線暫存 Key，避免資料互相覆蓋
+    const STORAGE_KEY = "constant_diff_math_research_logs_v1";
+
+    // 年齡線段圖統一尺規上限（方便清楚觀察「幾年前」與「幾年後」）
+    const AGE_SCALE_MAX = 30;
+
+    // =========================================================================
+    // 視窗高度動態鎖定（相容平板鍵盤、橫直向翻轉與 Safari 動態工具列）
+    // =========================================================================
+    function syncViewportHeight() {
+      const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--app-dvh", `${Math.floor(h)}px`);
+    }
+    syncViewportHeight();
+    window.addEventListener("resize", syncViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportHeight);
+    }
+
+    // =========================================================================
+    // 階段 1A：兄弟姊妹年齡・基礎題（已知年齡差，鎖定固定差拖曳任一條）
+    // =========================================================================
+    const STAGE_1A_TRIALS = [
+      {
+        id: "D1A-1",
+        olderLabel: "哥哥",
+        youngerLabel: "弟弟",
+        olderIcon: "👦",
+        youngerIcon: "🧒",
+        diff: 4,
+        giveSide: "younger",   // 已知弟弟，求哥哥
+        initYounger: 10,
+        targetYounger: 6,
+        targetOlder: 10,
+        promptHtml: `哥哥比弟弟大 <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">4 歲</span>。現在<span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">弟弟 6 歲</span>，請拖曳線段看看<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">哥哥幾歲</span>？記得記到表格！`,
+        predQ: "拖動弟弟的年齡往右變大時，哥哥的年齡會怎麼變？",
+        predOptions: ["跟著一起變大", "維持不變", "反而變小"],
+        praise: "你拉著弟弟停在 6 歲，看到鎖定 4 歲差值的哥哥同步來到 10 歲，很直覺！"
+      },
+      {
+        id: "D1A-2",
+        olderLabel: "姊姊",
+        youngerLabel: "妹妹",
+        olderIcon: "👩",
+        youngerIcon: "👧",
+        diff: 5,
+        giveSide: "older",     // 逆向：已知姊姊，求妹妹
+        initYounger: 5,
+        targetYounger: 9,
+        targetOlder: 14,
+        promptHtml: `姊姊比妹妹大 <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">5 歲</span>。如果<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">姊姊 14 歲</span>，請拖曳「姊姊」的線段，看看<span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">妹妹幾歲</span>？`,
+        predQ: "姊姊比妹妹大 5 歲，已知姊姊 14 歲，妹妹會比 14 歲多還是少？",
+        predOptions: ["比 14 歲少", "也是 14 歲", "比 14 歲多"],
+        praise: "這次從姊姊 14 歲往回對照，清楚找到妹妹是 9 歲，兩條線段的差距始終是 5 歲！"
+      },
+      {
+        id: "D1A-3",
+        olderLabel: "哥哥",
+        youngerLabel: "弟弟",
+        olderIcon: "👦",
+        youngerIcon: "🧒",
+        diff: 6,
+        giveSide: "younger",
+        initYounger: 7,
+        targetYounger: 13,
+        targetOlder: 19,
+        promptHtml: `哥哥比弟弟大 <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">6 歲</span>。等弟弟長大到 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">13 歲</span>時，請問<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">哥哥幾歲</span>？`,
+        predQ: "弟弟長大到 13 歲，哥哥和弟弟「相差的歲數」會變嗎？",
+        predOptions: ["會越差越多", "永遠差 6 歲", "會越差越少"],
+        praise: "你透過拖曳與表格確認了：不管長大幾歲，綠色那段年齡差永遠鎖定在 6 歲！"
+      },
+      {
+        id: "D1A-4",
+        olderLabel: "姊姊",
+        youngerLabel: "妹妹",
+        olderIcon: "👩",
+        youngerIcon: "👧",
+        diff: 7,
+        giveSide: "older",
+        initYounger: 8,
+        targetYounger: 12,
+        targetOlder: 19,
+        promptHtml: `姊姊比妹妹大 <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">7 歲</span>。當<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">姊姊 19 歲</span>時，請問<span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">妹妹幾歲</span>？`,
+        predQ: "拖曳姊姊到 19 歲時，妹妹會超過 15 歲嗎？",
+        predOptions: ["會超過 15 歲", "不會超過 15 歲"],
+        praise: "不管是拉弟弟妹妹還是哥哥姊姊，你都能熟練運用固定差找出另一人的年齡！"
+      }
+    ];
+
+    // =========================================================================
+    // 階段 1B：兄弟姊妹年齡・進階題（先確認並鎖定年齡差 → 再移到幾年後/幾年前）
+    // =========================================================================
+    const STAGE_1B_TRIALS = [
+      {
+        id: "D1B-1",
+        olderLabel: "哥哥",
+        youngerLabel: "弟弟",
+        olderIcon: "👦",
+        youngerIcon: "🧒",
+        initOlder: 12,
+        initYounger: 8,
+        diff: 4,
+        shiftYears: 6,          // +6 年後
+        targetOlder: 18,
+        targetYounger: 14,
+        promptHtml: `哥哥今年 <span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">12 歲</span>，弟弟今年 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">8 歲</span>。請先找出並鎖定<strong>兩人相差幾歲</strong>，再移動線段看 <span class="text-amber-900 bg-amber-100 px-1.5 rounded-lg">6 年後</span>兩人各幾歲？`,
+        predQ: "6 年後哥哥和弟弟各長大 6 歲，兩人相差的歲數會怎麼變？",
+        predOptions: ["也多 6 歲", "保持不變", "變少"],
+        praise: "你先鎖定兩人相差 4 歲，再同步往右推進 6 年，清楚看見哥哥 18 歲、弟弟 14 歲！"
+      },
+      {
+        id: "D1B-2",
+        olderLabel: "姊姊",
+        youngerLabel: "妹妹",
+        olderIcon: "👩",
+        youngerIcon: "👧",
+        initOlder: 15,
+        initYounger: 9,
+        diff: 6,
+        shiftYears: -5,         // 5 年前
+        targetOlder: 10,
+        targetYounger: 4,
+        promptHtml: `姊姊今年 <span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">15 歲</span>，妹妹今年 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">9 歲</span>。先找出並鎖定<strong>相差幾歲</strong>，再往左移動看 <span class="text-amber-900 bg-amber-100 px-1.5 rounded-lg">5 年前</span>兩人各幾歲？`,
+        predQ: "回到 5 年前，兩個人是同時變年輕還是只有一個人變？",
+        predOptions: ["兩人同時少 5 歲", "只有妹妹變小", "只有姊姊變小"],
+        praise: "時光倒流 5 年時，姊姊來到 10 歲、妹妹 4 歲，綠色差值依舊穩穩保持 6 歲！"
+      },
+      {
+        id: "D1B-3",
+        olderLabel: "哥哥",
+        youngerLabel: "弟弟",
+        olderIcon: "👦",
+        youngerIcon: "🧒",
+        initOlder: 11,
+        initYounger: 6,
+        diff: 5,
+        shiftYears: 8,          // +8 年後
+        targetOlder: 19,
+        targetYounger: 14,
+        promptHtml: `哥哥今年 <span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">11 歲</span>，弟弟今年 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">6 歲</span>。鎖定<strong>固定差</strong>後，看看 <span class="text-amber-900 bg-amber-100 px-1.5 rounded-lg">8 年後</span>兩人各是幾歲？`,
+        predQ: "8 年後弟弟幾歲？哥哥和弟弟還是一樣差 5 歲嗎？",
+        predOptions: ["還是一樣差 5 歲", "變成差 13 歲"],
+        praise: "你有條理地先找出 5 歲差值再推動 8 年，兩人的新年齡一次就對齊成功！"
+      },
+      {
+        id: "D1B-4",
+        olderLabel: "姊姊",
+        youngerLabel: "妹妹",
+        olderIcon: "👩",
+        youngerIcon: "👧",
+        initOlder: 17,
+        initYounger: 10,
+        diff: 7,
+        shiftYears: -4,         // 4 年前
+        targetOlder: 13,
+        targetYounger: 6,
+        promptHtml: `姊姊今年 <span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">17 歲</span>，妹妹今年 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">10 歲</span>。先鎖定<strong>年齡差</strong>，再找出 <span class="text-amber-900 bg-amber-100 px-1.5 rounded-lg">4 年前</span>兩人各幾歲？`,
+        predQ: "回到 4 年前時，妹妹還不到 10 歲，姊姊會超過 10 歲嗎？",
+        predOptions: ["會超過 10 歲", "不會超過 10 歲"],
+        praise: "你完全掌握了年齡差不變的關鍵：不管往前還是往後移，固定差都鎖得緊緊的！"
+      }
+    ];
+
+    // =========================================================================
+    // 階段 2：單點與升級套餐（固定加價・點擊不同菜單比較或拖曳價位）
+    // =========================================================================
+    const STAGE_2_TRIALS = [
+      {
+        id: "D2-1",
+        storeName: "快樂漢堡店",
+        storeIcon: "🍔",
+        upgradeFee: 50,
+        maxScale: 200,
+        step: 5,
+        giveSide: "single",
+        initSingle: 70,
+        targetSingle: 120,
+        targetCombo: 170,
+        menu: [
+          { icon: "🧀", name: "起司漢堡", single: 70 },
+          { icon: "🍗", name: "脆雞腿堡", single: 85 },
+          { icon: "🥩", name: "雙層牛堡", single: 100 },
+          { icon: "🍤", name: "鮮蝦排堡", single: 120 }
+        ],
+        promptHtml: `🍔 快樂漢堡店：任何漢堡<strong>升級套餐固定多加</strong> <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">50 元</span>。點選不同餐點比較看看，最後找出 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">鮮蝦排堡（單點 120 元）</span>的<strong>套餐價錢</strong>並記進表格！`,
+        predQ: "漢堡從 70 元換成比較貴的 120 元，升級套餐「多加的錢」會跟著變貴嗎？",
+        predOptions: ["不會，一樣多加 50 元", "會跟著變貴"],
+        praise: "你點了好幾種漢堡比較，發現單點和套餐一起變貴，但中間固定加價始終都是 50 元！"
+      },
+      {
+        id: "D2-2",
+        storeName: "元氣早餐店",
+        storeIcon: "🥪",
+        upgradeFee: 40,
+        maxScale: 160,
+        step: 5,
+        giveSide: "combo",
+        initSingle: 35,
+        targetSingle: 65,
+        targetCombo: 105,
+        menu: [
+          { icon: "🥚", name: "玉米蛋餅", single: 35 },
+          { icon: "🍝", name: "黑胡椒麵", single: 50 },
+          { icon: "🍔", name: "卡啦雞堡", single: 60 }
+        ],
+        promptHtml: `🥪 元氣早餐店：主餐<strong>升級套餐固定多加</strong> <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">40 元</span>。神秘主餐的<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">套餐價錢是 105 元</span>，請拖曳上方「套餐」拉桿，找出這份主餐的<strong>單點價錢</strong>！`,
+        predQ: "知道套餐 105 元，且升級固定多加 40 元，單點價錢會比 105 元高還是低？",
+        predOptions: ["比 105 元低", "一樣是 105 元", "比 105 元高"],
+        praise: "你反向從套餐 105 元對齊回單點 65 元，兩條線段的差距照樣固定在 40 元！"
+      },
+      {
+        id: "D2-3",
+        storeName: "元氣拉麵屋",
+        storeIcon: "🍜",
+        upgradeFee: 60,
+        maxScale: 260,
+        step: 5,
+        giveSide: "single",
+        initSingle: 140,
+        targetSingle: 170,
+        targetCombo: 230,
+        menu: [
+          { icon: "🥣", name: "醬油拉麵", single: 140 },
+          { icon: "🍲", name: "味噌拉麵", single: 155 },
+          { icon: "🍜", name: "豚骨拉麵", single: 170 },
+          { icon: "🦐", name: "海鮮拉麵", single: 190 }
+        ],
+        promptHtml: `🍜 元氣拉麵屋：任一拉麵<strong>升級套餐固定多加</strong> <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">60 元</span>。試試看把不同的麵記到表格，並找出 <span class="text-blue-700 bg-blue-100 px-1.5 rounded-lg">豚骨拉麵（單點 170 元）</span>的<strong>套餐價錢</strong>！`,
+        predQ: "味噌拉麵 155 元、豚骨拉麵 170 元，兩者的「套餐價」差距跟「單點價」一樣嗎？",
+        predOptions: ["一樣（都多 15 元）", "不一樣"],
+        praise: "你觀察到單點變多 15 元、套餐也同步變多 15 元，因為升級加價固定 60 元不變！"
+      },
+      {
+        id: "D2-4",
+        storeName: "黃金咖哩館",
+        storeIcon: "🍛",
+        upgradeFee: 70,
+        maxScale: 260,
+        step: 5,
+        giveSide: "combo",
+        initSingle: 110,
+        targetSingle: 140,
+        targetCombo: 210,
+        menu: [
+          { icon: "🥦", name: "蔬菜咖哩", single: 110 },
+          { icon: "🍗", name: "嫩雞咖哩", single: 125 },
+          { icon: "🍤", name: "炸蝦咖哩", single: 160 }
+        ],
+        promptHtml: `🍛 黃金咖哩館：任何咖哩<strong>升級套餐固定多加</strong> <span class="text-emerald-700 bg-emerald-100 px-1.5 rounded-lg">70 元</span>。小安點的神秘咖哩<span class="text-purple-700 bg-purple-100 px-1.5 rounded-lg">套餐價錢是 210 元</span>，請拖曳拉桿找出它的<strong>單點價錢</strong>！`,
+        predQ: "套餐 210 元、升級加價 70 元，單點價錢會比 150 元多還是少？",
+        predOptions: ["比 150 元少", "剛好 150 元", "比 150 元多"],
+        praise: "你穩健地把套餐對準 210 元，看出單點是 140 元，對差不變的掌握越來越熟練！"
+      }
+    ];
+
+    // =========================================================================
+    // 階段 3：隨機多元情境（已知 單點+套餐總價 與 固定加價 → 推論單點一份價錢）
+    // =========================================================================
+    const STAGE_3_SCENARIOS = [
+      { key: "burger", icon: "🍔", store: "元氣漢堡店", item: "漢堡", singles: [60, 70, 80, 90, 100, 110], diffs: [30, 40, 50, 60] },
+      { key: "breakfast", icon: "🥪", store: "陽光早餐鋪", item: "三明治", singles: [40, 50, 60, 70, 80], diffs: [20, 30, 40] },
+      { key: "ramen", icon: "🍜", store: "暖心拉麵屋", item: "拉麵", singles: [120, 130, 140, 150, 160], diffs: [40, 50, 60, 80] },
+      { key: "curry", icon: "🍛", store: "黃金咖哩館", item: "咖哩飯", singles: [100, 110, 120, 130, 140], diffs: [40, 50, 60, 70] },
+      { key: "pasta", icon: "🍝", store: "轉角義大利麵", item: "義大利麵", singles: [110, 120, 130, 140, 160], diffs: [50, 60, 70, 80] },
+      { key: "waffle", icon: "🧇", store: "森林鬆餅屋", item: "鬆餅", singles: [70, 80, 90, 100, 120], diffs: [30, 40, 50, 60] },
+      { key: "sushi", icon: "🍣", store: "海港壽司吧", item: "壽司拼盤", singles: [120, 140, 150, 160, 180], diffs: [40, 60, 80] },
+      { key: "steak", icon: "🥩", store: "火焰牛排館", item: "排餐", singles: [140, 160, 180, 200], diffs: [50, 60, 70, 80] }
+    ];
+
+    // =========================================================================
+    // 全域應用程式狀態
+    // =========================================================================
+    const state = {
+      // 受試者模式
+      mode: "guest",           // "formal" | "guest"
+      studentId: "",
+
+      // 當前階段與題號
+      stage: "1A",             // "1A" | "1B" | "2" | "3"
+      trialIndex: { "1A": 0, "1B": 0, "2": 0, "3": 1 },
+
+      // Stage 1A / 1B（年齡線段與鎖定差）
+      olderAge: 14,
+      youngerAge: 10,
+      diffLocked: true,        // 1A 預設鎖定固定差；1B 預設未鎖定需先確認差
+      s1bUserDiff: null,       // 1B 學生輸入的年齡差
+
+      // Stage 2（單點與套餐價格）
+      s2Single: 70,
+      s2VisitedItems: [],      // 紀錄點擊比較過的餐點單價
+
+      // Stage 3（總價 + 固定加價 → 單點）
+      s3Problem: null,
+      s3LastScenarioKey: "",
+      s3DiffRemoved: false,    // 步驟①：是否已拿掉多出來的加價段
+      s3UserRem: null,         // 步驟①：學生填入「拿掉加價後剩餘兩段總價」
+      s3RemConfirmed: false,   // 步驟①是否確認完成
+      s3SplitLeft: 0,          // 步驟②：平衡拉桿的左段數值（0 ~ rem）
+      s3SplitConfirmed: false, // 步驟②：是否已平衡／平分完成
+      s3UserSingle: null,      // 學生輸入的「單點一份價格」
+      s3UserCombo: null,       // 選填觀察的「套餐一份價格」
+      s3ActiveField: "rem",    // "rem" | "single" | "combo"
+
+      // 自動變化計時器
+      autoPlayTimer: null,
+
+      // 各階段累積觀察紀錄表
+      obsTables: {
+        "1A": [],
+        "1B": [],
+        "2": []
+      },
+
+      // 撤銷堆疊
+      historyStack: [],
+
+      // 數字鍵盤緩衝字串
+      keypadBuffer: "",
+
+      // 單題毫秒級研究紀錄追蹤器（performance.now()）
+      trialMeta: {
+        trialId: "",
+        startTimePerf: 0,
+        firstActionPerf: null,
+        lastActionPerf: null,
+        maxPauseMs: 0,
+        dragCount: 0,
+        dragTotalMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        predictionChoice: "",
+        events: []
+      }
+    };
+
+    // =========================================================================
+    // 毫秒級研究紀錄模組（performance.now() + 14 欄資料結構 + 離線同步）
+    // =========================================================================
+    function loadStoredRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveStoredRecords(records) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (_) {}
+    }
+
+    function getUnitModeName() {
+      const map = {
+        "1A": "G6_ConstantDiff_1A_Age_KnownDiff",
+        "1B": "G6_ConstantDiff_1B_Age_FindDiffAndShift",
+        "2": "G6_ConstantDiff_2_Menu_SingleVsCombo",
+        "3": "G6_ConstantDiff_3_SumAndDiff_FindSingle"
+      };
+      return map[state.stage] || state.stage;
+    }
+
+    function startTrialTracking(trialId) {
+      const now = performance.now();
+      state.trialMeta = {
+        trialId,
+        startTimePerf: now,
+        firstActionPerf: null,
+        lastActionPerf: now,
+        maxPauseMs: 0,
+        dragCount: 0,
+        dragTotalMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        predictionChoice: "",
+        events: [
+          { t: 0, type: "trial_start", el: getUnitModeName(), detail: trialId }
+        ]
+      };
+    }
+
+    function logEvent(type, el, detail = "", customPerf = null) {
+      if (state.mode !== "formal") return;
+      const now = customPerf !== null ? customPerf : performance.now();
+      const relMs = Math.max(0, Math.round(now - state.trialMeta.startTimePerf));
+
+      if (type !== "trial_start") {
+        if (state.trialMeta.firstActionPerf === null) {
+          state.trialMeta.firstActionPerf = now;
+        }
+        if (state.trialMeta.lastActionPerf !== null) {
+          const pause = Math.max(0, Math.round(now - state.trialMeta.lastActionPerf));
+          if (pause > state.trialMeta.maxPauseMs) {
+            state.trialMeta.maxPauseMs = pause;
+          }
+        }
+        state.trialMeta.lastActionPerf = now;
+      }
+
+      state.trialMeta.events.push({ t: relMs, type, el, detail: String(detail) });
+    }
+
+    function recordDragSpan(startPerf, endPerf, el, detail = "") {
+      if (state.mode !== "formal") return;
+      const dur = Math.max(0, Math.round(endPerf - startPerf));
+      state.trialMeta.dragCount += 1;
+      state.trialMeta.dragTotalMs += dur;
+      logEvent("drag_end", el, `${detail}|dur_${dur}ms`, endPerf);
+    }
+
+    function finalizeAndStoreRecord(isCorrect, verifyDetail = "") {
+      if (state.mode !== "formal") return; // 訪客模式絕不寫入亦不上傳
+
+      const now = performance.now();
+      logEvent("verify", "btn_verify", `${isCorrect ? "ok" : "retry"}|${verifyDetail}`, now);
+
+      const m = state.trialMeta;
+      const totalRtMs = Math.max(0, Math.round(now - m.startTimePerf));
+      const firstLatencyMs = m.firstActionPerf !== null
+        ? Math.max(0, Math.round(m.firstActionPerf - m.startTimePerf))
+        : totalRtMs;
+      const avgDragMs = m.dragCount > 0 ? Math.round(m.dragTotalMs / m.dragCount) : 0;
+
+      // 14 欄標準研究資料列（可直接匯入 SPSS / JASP / Excel）
+      const payload = {
+        timestamp: new Date().toISOString(),
+        student_id: state.studentId,
+        unit_mode: getUnitModeName(),
+        trial_id: m.trialId,
+        total_rt_ms: totalRtMs,
+        first_action_latency_ms: firstLatencyMs,
+        drag_count: m.dragCount,
+        avg_drag_ms: avgDragMs,
+        max_pause_ms: m.maxPauseMs,
+        undo_count: m.undoCount,
+        reset_count: m.resetCount,
+        prediction_choice: m.predictionChoice || "",
+        is_correct: isCorrect ? 1 : 0,
+        event_log_json: JSON.stringify(m.events)
+      };
+
+      const records = loadStoredRecords();
+      records.push({ ...payload, synced: false });
+      saveStoredRecords(records);
+
+      syncUnsyncedRecords();
+    }
+
+    async function syncUnsyncedRecords() {
+      if (!GAS_WEB_APP_URL || !GAS_WEB_APP_URL.trim()) return { attempted: 0, sent: 0 };
+      if (!navigator.onLine) return { attempted: 0, sent: 0 };
+
+      const records = loadStoredRecords();
+      let attempted = 0;
+      let sent = 0;
+
+      for (let i = 0; i < records.length; i++) {
+        if (records[i].synced) continue;
+        attempted += 1;
+        const { synced, ...payload } = records[i];
+        try {
+          await fetch(GAS_WEB_APP_URL.trim(), {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          records[i].synced = true;
+          sent += 1;
+        } catch (_) {
+          // 斷網或伺服器異常時保留 synced: false，待下次恢復連線補傳
+        }
+      }
+
+      if (sent > 0) saveStoredRecords(records);
+      return { attempted, sent };
+    }
+
+    window.addEventListener("online", () => {
+      syncUnsyncedRecords();
+    });
+
+    // =========================================================================
+    // 撤銷（Undo）與重置（Reset）機制
+    // =========================================================================
+    function updateUndoButtonState() {
+      const btn = document.getElementById("btn-undo");
+      if (btn) btn.disabled = state.historyStack.length === 0;
+    }
+
+    function pushHistorySnapshot() {
+      const snap = {
+        stage: state.stage,
+        olderAge: state.olderAge,
+        youngerAge: state.youngerAge,
+        diffLocked: state.diffLocked,
+        s1bUserDiff: state.s1bUserDiff,
+        s2Single: state.s2Single,
+        s3DiffRemoved: state.s3DiffRemoved,
+        s3UserRem: state.s3UserRem,
+        s3RemConfirmed: state.s3RemConfirmed,
+        s3SplitLeft: state.s3SplitLeft,
+        s3SplitConfirmed: state.s3SplitConfirmed,
+        s3UserSingle: state.s3UserSingle,
+        s3UserCombo: state.s3UserCombo,
+        s3ActiveField: state.s3ActiveField
+      };
+      state.historyStack.push(snap);
+      if (state.historyStack.length > 40) state.historyStack.shift();
+      updateUndoButtonState();
+    }
+
+    function performUndo() {
+      stopAutoPlay();
+      if (state.historyStack.length === 0) return;
+      const prev = state.historyStack.pop();
+      state.trialMeta.undoCount += 1;
+      logEvent("undo", "btn_undo", `stage_${state.stage}`);
+
+      if (state.stage === "1A" || state.stage === "1B") {
+        state.olderAge = prev.olderAge;
+        state.youngerAge = prev.youngerAge;
+        state.diffLocked = prev.diffLocked;
+        state.s1bUserDiff = prev.s1bUserDiff;
+      } else if (state.stage === "2") {
+        state.s2Single = prev.s2Single;
+      } else if (state.stage === "3") {
+        state.s3DiffRemoved = prev.s3DiffRemoved;
+        state.s3UserRem = prev.s3UserRem;
+        state.s3RemConfirmed = prev.s3RemConfirmed;
+        state.s3SplitLeft = prev.s3SplitLeft;
+        state.s3SplitConfirmed = prev.s3SplitConfirmed;
+        state.s3UserSingle = prev.s3UserSingle;
+        state.s3UserCombo = prev.s3UserCombo;
+        state.s3ActiveField = prev.s3ActiveField;
+      }
+      clearHintsAndFeedback();
+      renderAll();
+    }
+
+    function performReset() {
+      stopAutoPlay();
+      pushHistorySnapshot();
+      state.trialMeta.resetCount += 1;
+      logEvent("reset", "btn_reset", `stage_${state.stage}`);
+
+      if (state.stage === "1A") {
+        const t = STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        state.youngerAge = t.initYounger;
+        state.olderAge = t.initYounger + t.diff;
+        state.diffLocked = true;
+      } else if (state.stage === "1B") {
+        const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        state.olderAge = t.initOlder;
+        state.youngerAge = t.initYounger;
+        state.diffLocked = false;
+        state.s1bUserDiff = null;
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        state.s2Single = t.initSingle;
+      } else if (state.stage === "3") {
+        const p = state.s3Problem;
+        state.s3DiffRemoved = false;
+        state.s3UserRem = null;
+        state.s3RemConfirmed = false;
+        state.s3SplitLeft = Math.round((p.remTotal * 0.3) / 10) * 10;
+        state.s3SplitConfirmed = false;
+        state.s3UserSingle = null;
+        state.s3UserCombo = null;
+        state.s3ActiveField = "rem";
+      }
+      clearHintsAndFeedback();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 階段 3 隨機題目產生器（保證單點與套餐價格皆為整齊 10 的倍數）
+    // =========================================================================
+    function generateStage3Problem() {
+      const pool = STAGE_3_SCENARIOS.filter(s => s.key !== state.s3LastScenarioKey);
+      const sc = pool[Math.floor(Math.random() * pool.length)];
+      state.s3LastScenarioKey = sc.key;
+
+      const single = sc.singles[Math.floor(Math.random() * sc.singles.length)];
+      const diff = sc.diffs[Math.floor(Math.random() * sc.diffs.length)];
+      const combo = single + diff;
+      const total = single + combo;
+      const remTotal = total - diff; // 必定等於 2 * single
+
+      return {
+        id: `D3-${sc.key}-${state.trialIndex["3"]}-${total}-${diff}`,
+        scenario: sc,
+        single,
+        diff,
+        combo,
+        total,
+        remTotal,
+        predQ: `如果先把多出來的「加價 ${diff} 元」拿掉，剩下的兩條線段會變得怎麼樣？`,
+        predOptions: ["一樣長（兩份單點）", "套餐還是比較長", "單點會比較長"]
+      };
+    }
+
+    // =========================================================================
+    // 階段與題目載入
+    // =========================================================================
+    function stopAutoPlay() {
+      if (state.autoPlayTimer !== null) {
+        clearInterval(state.autoPlayTimer);
+        state.autoPlayTimer = null;
+        const btn = document.getElementById("btn-auto-play");
+        if (btn) btn.innerHTML = `<span>▶️</span><span>自動變化</span>`;
+      }
+    }
+
+    function loadCurrentTrial() {
+      stopAutoPlay();
+      state.historyStack = [];
+      clearHintsAndFeedback();
+
+      if (state.stage === "1A") {
+        const t = STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        state.youngerAge = t.initYounger;
+        state.olderAge = t.initYounger + t.diff;
+        state.diffLocked = true;
+        startTrialTracking(t.id);
+      } else if (state.stage === "1B") {
+        const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        state.olderAge = t.initOlder;
+        state.youngerAge = t.initYounger;
+        state.diffLocked = false;
+        state.s1bUserDiff = null;
+        startTrialTracking(t.id);
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        state.s2Single = t.initSingle;
+        state.s2VisitedItems = [t.initSingle];
+        startTrialTracking(t.id);
+      } else if (state.stage === "3") {
+        const p = generateStage3Problem();
+        state.s3Problem = p;
+        state.s3DiffRemoved = false;
+        state.s3UserRem = null;
+        state.s3RemConfirmed = false;
+        // 平衡拉桿預設故意偏左（約 30%），引導學生親手拉到正中間平衡或點一鍵平分
+        state.s3SplitLeft = Math.max(10, Math.min(p.remTotal - 10, Math.round((p.remTotal * 0.3) / 10) * 10));
+        state.s3SplitConfirmed = false;
+        state.s3UserSingle = null;
+        state.s3UserCombo = null;
+        state.s3ActiveField = "rem";
+        startTrialTracking(p.id);
+      }
+
+      renderAll();
+    }
+
+    function switchStage(nextStage) {
+      state.stage = nextStage;
+      loadCurrentTrial();
+    }
+
+    // =========================================================================
+    // 視覺光暈鷹架提示與回饋橫幅
+    // =========================================================================
+    function clearHintsAndFeedback() {
+      document.querySelectorAll(".hint-glow").forEach(el => el.classList.remove("hint-glow"));
+      const banner = document.getElementById("feedback-banner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function glowEl(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add("hint-glow");
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function showBanner(text, type = "hint") {
+      const banner = document.getElementById("feedback-banner");
+      const textEl = document.getElementById("feedback-banner-text");
+      if (!banner || !textEl) return;
+
+      const styles = {
+        hint: "bg-amber-50 border-amber-400 text-amber-950",
+        encourage: "bg-blue-50 border-blue-400 text-blue-950",
+        success: "bg-emerald-50 border-emerald-400 text-emerald-950"
+      };
+      banner.className = `shrink-0 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm ${styles[type] || styles.hint}`;
+      textEl.textContent = text;
+      banner.classList.remove("hidden");
+    }
+
+    function triggerScaffoldHint() {
+      clearHintsAndFeedback();
+      logEvent("tap", "btn_hint", `stage_${state.stage}`);
+
+      if (state.stage === "1A") {
+        const t = STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        if (state.youngerAge !== t.targetYounger) {
+          glowEl(t.giveSide === "older" ? "age-older-track" : "age-younger-track");
+          if (t.giveSide === "younger") {
+            showBanner(`✨ 提示：拖曳藍色「${t.youngerLabel}」圓形手把到 ${t.targetYounger} 歲，觀察上方紫色的「${t.olderLabel}」跟著停在哪裡！`, "hint");
+          } else {
+            showBanner(`✨ 提示：拖曳紫色「${t.olderLabel}」圓形手把到 ${t.targetOlder} 歲，看看下方藍色的「${t.youngerLabel}」同步停在幾歲！`, "hint");
+          }
+        } else {
+          glowEl("btn-dock-verify");
+          showBanner(`✨ 提示：年齡已經對齊題目囉！按下綠色「檢查這題」並記進表格吧！`, "hint");
+        }
+      } else if (state.stage === "1B") {
+        const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        if (!state.diffLocked) {
+          if (state.s1bUserDiff !== t.diff) {
+            glowEl("s1b-diff-btn");
+            showBanner(`✨ 提示：先點選綠色「📏 年齡差：？ 歲 ⌨️」，數數看 ${t.youngerLabel} ${t.initYounger} 歲到 ${t.olderLabel} ${t.initOlder} 歲之間有幾格喔！`, "hint");
+          } else {
+            glowEl("btn-s1b-lock");
+            showBanner(`✨ 提示：找到年齡差是 ${t.diff} 歲囉！按下「🔒 固定年齡差」把它鎖住吧！`, "hint");
+          }
+        } else if (state.youngerAge !== t.targetYounger) {
+          glowEl("age-older-track");
+          glowEl("age-younger-track");
+          const dirText = t.shiftYears > 0 ? `往右推動 ${t.shiftYears} 歲` : `往左移動 ${Math.abs(t.shiftYears)} 歲`;
+          showBanner(`✨ 提示：固定差已經鎖住了！拖曳任一條線段${dirText}（上方標籤會顯示時間變化）！`, "hint");
+        } else {
+          glowEl("btn-dock-verify");
+          showBanner(`✨ 提示：已經順利移到題目指定的時間了！按下綠色「檢查這題」吧！`, "hint");
+        }
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        if (state.s2Single !== t.targetSingle) {
+          if (t.giveSide === "single") {
+            glowEl("s2-menu-grid");
+            glowEl("s2-single-track");
+            showBanner(`✨ 提示：可以點上方餐點卡或拖曳藍色「單點」手把到 ${t.targetSingle} 元，觀察右邊套餐會停在多少元！`, "hint");
+          } else {
+            glowEl("s2-combo-track");
+            showBanner(`✨ 提示：拖曳紫色「套餐」手把，讓套餐剛好停在 ${t.targetCombo} 元，就能看到下面的單點是多少元囉！`, "hint");
+          }
+        } else {
+          glowEl("btn-dock-verify");
+          showBanner(`✨ 提示：價錢已經對準囉！可以先按「📝 記一筆觀察」再按「檢查這題」喔！`, "hint");
+        }
+      } else if (state.stage === "3") {
+        const p = state.s3Problem;
+        if (!state.s3DiffRemoved) {
+          glowEl("btn-s3-remove-diff");
+          showBanner(`✨ 提示：先按「✂️ 拿掉多出的加價 ${p.diff} 元」，讓「單點」和「套餐」兩條線段變得一樣長！`, "hint");
+        } else if (!state.s3RemConfirmed) {
+          glowEl("s3-rem-box");
+          showBanner(`✨ 提示：點選「剩下兩段總價：？ 元 ⌨️」，填入從總價 ${p.total} 元拿掉加價 ${p.diff} 元後還剩下多少錢！`, "hint");
+        } else if (!state.s3SplitConfirmed && state.s3UserSingle !== p.single) {
+          glowEl("btn-s3-auto-split");
+          glowEl("s3-split-track");
+          showBanner(`✨ 提示：拖動下方平衡手把直到左右兩段一樣長（或點「⚖️ 一鍵平分成 2 份」），找出單點一份是多少錢！`, "hint");
+        } else if (state.s3UserSingle !== p.single) {
+          glowEl("s3-single-box");
+          showBanner(`✨ 提示：點選藍色「單點一份：？ 元 ⌨️」，填入平分後其中一份的價錢吧！`, "hint");
+        } else {
+          glowEl("btn-dock-verify");
+          showBanner(`✨ 提示：全部步驟都完成了！按下綠色「檢查推論結果」回顧完整圖解吧！`, "hint");
+        }
+      }
+    }
+
+    // =========================================================================
+    // 畫面總渲染與輕量原地更新（拖曳不重建 DOM，手感超順滑）
+    // =========================================================================
+    function renderAll() {
+      renderHeaderTabs();
+      renderLeftPanelMeta();
+      renderSyncCards();
+      renderObservationTable();
+      renderStageWorkspace();
+      renderBottomDock();
+      updateUndoButtonState();
+    }
+
+    function renderLiveSyncAndStage() {
+      renderSyncCards();
+      renderObservationTable();
+      if (state.stage === "1A" || state.stage === "1B") {
+        updateAgeVisuals();
+      } else if (state.stage === "2") {
+        updateStage2Visuals();
+      } else if (state.stage === "3") {
+        updateStage3Visuals();
+      }
+    }
+
+    function renderHeaderTabs() {
+      document.querySelectorAll(".stage-tab").forEach(tab => {
+        const active = tab.dataset.stage === state.stage;
+        tab.className = active
+          ? "stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm border-2 transition whitespace-nowrap bg-blue-600 text-white border-blue-700 shadow-sm"
+          : "stage-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300";
+      });
+    }
+
+    function renderLeftPanelMeta() {
+      const badge = document.getElementById("trial-badge");
+      const promptEl = document.getElementById("problem-prompt");
+      const prevBtn = document.getElementById("btn-prev-trial");
+      const nextBtn = document.getElementById("btn-next-trial");
+      const predQ = document.getElementById("prediction-question");
+      const predOpts = document.getElementById("prediction-options");
+      const predTag = document.getElementById("pred-chosen-tag");
+      const selfExplain = document.getElementById("self-explain-text");
+
+      let predList = [];
+
+      if (state.stage === "1A") {
+        const idx = state.trialIndex["1A"];
+        const t = STAGE_1A_TRIALS[idx];
+        badge.textContent = `1A 第 ${idx + 1} / ${STAGE_1A_TRIALS.length} 題`;
+        promptEl.innerHTML = t.promptHtml;
+        prevBtn.classList.remove("hidden");
+        prevBtn.disabled = idx === 0;
+        nextBtn.textContent = idx < STAGE_1A_TRIALS.length - 1 ? "下一題 ▶" : "進入 1B ▶";
+        predQ.textContent = t.predQ;
+        predList = t.predOptions;
+        selfExplain.textContent = `拖曳「${t.olderLabel}」或「${t.youngerLabel}」都可以同步移動喔！多試幾次並記到表格，觀察綠色的固定差有沒有改變？`;
+      } else if (state.stage === "1B") {
+        const idx = state.trialIndex["1B"];
+        const t = STAGE_1B_TRIALS[idx];
+        badge.textContent = `1B 第 ${idx + 1} / ${STAGE_1B_TRIALS.length} 題`;
+        promptEl.innerHTML = t.promptHtml;
+        prevBtn.classList.remove("hidden");
+        prevBtn.disabled = idx === 0;
+        nextBtn.textContent = idx < STAGE_1B_TRIALS.length - 1 ? "下一題 ▶" : "進入套餐情境 ▶";
+        predQ.textContent = t.predQ;
+        predList = t.predOptions;
+        selfExplain.textContent = "步驟：① 觀察兩條線段，點擊填入並鎖定「年齡差」→ ② 再拖曳任一條線段移動到指定年份！";
+      } else if (state.stage === "2") {
+        const idx = state.trialIndex["2"];
+        const t = STAGE_2_TRIALS[idx];
+        badge.textContent = `階段 2 第 ${idx + 1} / ${STAGE_2_TRIALS.length} 題`;
+        promptEl.innerHTML = t.promptHtml;
+        prevBtn.classList.remove("hidden");
+        prevBtn.disabled = idx === 0;
+        nextBtn.textContent = idx < STAGE_2_TRIALS.length - 1 ? "下一題 ▶" : "進入應用推論 ▶";
+        predQ.textContent = t.predQ;
+        predList = t.predOptions;
+        selfExplain.textContent = "試著多點幾種餐點並記到表格！比較看看：不同餐點的單點價和套餐價都不同，哪一個數字永遠沒變？";
+      } else if (state.stage === "3") {
+        const p = state.s3Problem;
+        const sc = p.scenario;
+        badge.textContent = `隨機挑戰 第 ${state.trialIndex["3"]} 題`;
+        promptEl.innerHTML = `
+          <div>${sc.icon} <strong>${sc.store}</strong>：媽媽買了 1 份「<span class="text-blue-700 font-black">單點${sc.item}</span>」和 1 份「<span class="text-purple-700 font-black">套餐</span>」。</div>
+          <div class="mt-1 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 leading-relaxed">
+            <div>💰 兩份加起來<strong>總價是 <span class="text-indigo-700 font-black">${p.total} 元</span></strong>。</div>
+            <div>🔒 這家店升級套餐要<strong>固定多加 <span class="text-emerald-700 font-black">${p.diff} 元</span></strong>。</div>
+            <div>❓ 請問一份<strong><span class="text-blue-700 font-black">單點${sc.item}</span></strong>是多少錢？</div>
+          </div>
+        `;
+        prevBtn.classList.add("hidden");
+        nextBtn.textContent = "🎲 換新題";
+        predQ.textContent = p.predQ;
+        predList = p.predOptions;
+        selfExplain.textContent = `步驟：① 拿掉多出來的加價 ${p.diff} 元並填入剩下總價 → ② 把剩下兩條一樣長的線段平分，找出單點價錢！`;
+      }
+
+      // 渲染非阻斷式預測按鈕
+      predTag.classList.toggle("hidden", !state.trialMeta.predictionChoice);
+      predOpts.innerHTML = predList.map(opt => {
+        const selected = state.trialMeta.predictionChoice === opt;
+        return `
+          <button
+            type="button"
+            data-pred="${opt}"
+            class="pred-opt-btn tap-target px-3 py-1.5 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition ${
+              selected
+                ? "bg-amber-500 text-white border-amber-600 shadow-sm"
+                : "bg-white hover:bg-amber-100 text-slate-800 border-amber-300"
+            }"
+          >
+            ${opt}
+          </button>
+        `;
+      }).join("");
+
+      predOpts.querySelectorAll(".pred-opt-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const choice = btn.dataset.pred;
+          state.trialMeta.predictionChoice = choice;
+          logEvent("predict", "prediction_option", choice);
+          renderLeftPanelMeta();
+        });
+      });
+    }
+
+    // 獨立色彩編碼數量卡片（不含 ＋ － ＝ ÷ 符號，引導學生自行觀察與說出算式）
+    function renderSyncCards() {
+      const container = document.getElementById("sync-cards-container");
+      const sub = document.getElementById("sync-subtitle");
+      if (!container) return;
+
+      if (state.stage === "1A" || state.stage === "1B") {
+        const t = state.stage === "1A" ? STAGE_1A_TRIALS[state.trialIndex["1A"]] : STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        const diffDisp = state.stage === "1B" && !state.diffLocked
+          ? (state.s1bUserDiff !== null ? state.s1bUserDiff : "？")
+          : t.diff;
+        const lockIcon = state.diffLocked ? "🔒" : "📏";
+        sub.textContent = state.diffLocked ? "固定差已鎖定" : "先觀察兩人的差距";
+
+        if (state.stage === "1A" && t.giveSide === "older") {
+          container.innerHTML = `
+            <div class="rounded-xl bg-purple-50 border-2 border-purple-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-purple-700">${t.olderIcon} ${t.olderLabel}(歲)</div>
+              <div class="text-xl font-black text-purple-700 tabular-nums">${state.olderAge}</div>
+            </div>
+            <div class="rounded-xl bg-blue-50 border-2 border-blue-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-blue-700">${t.youngerIcon} ${t.youngerLabel}(歲)</div>
+              <div class="text-xl font-black text-blue-700 tabular-nums">${state.youngerAge}</div>
+            </div>
+            <div class="rounded-xl bg-emerald-50 border-2 border-emerald-400 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-emerald-700">${lockIcon} 年齡差(歲)</div>
+              <div class="text-xl font-black text-emerald-700 tabular-nums">${diffDisp}</div>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="rounded-xl bg-blue-50 border-2 border-blue-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-blue-700">${t.youngerIcon} ${t.youngerLabel}(歲)</div>
+              <div class="text-xl font-black text-blue-700 tabular-nums">${state.youngerAge}</div>
+            </div>
+            <div class="rounded-xl bg-purple-50 border-2 border-purple-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-purple-700">${t.olderIcon} ${t.olderLabel}(歲)</div>
+              <div class="text-xl font-black text-purple-700 tabular-nums">${state.olderAge}</div>
+            </div>
+            <div class="rounded-xl bg-emerald-50 border-2 border-emerald-400 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-emerald-700">${lockIcon} 年齡差(歲)</div>
+              <div class="text-xl font-black text-emerald-700 tabular-nums">${diffDisp}</div>
+            </div>
+          `;
+        }
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        const combo = state.s2Single + t.upgradeFee;
+        sub.textContent = "升級加價固定不變";
+        if (t.giveSide === "combo") {
+          container.innerHTML = `
+            <div class="rounded-xl bg-purple-50 border-2 border-purple-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-purple-700">🍱 套餐(元)</div>
+              <div class="text-xl font-black text-purple-700 tabular-nums">${combo}</div>
+            </div>
+            <div class="rounded-xl bg-blue-50 border-2 border-blue-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-blue-700">${t.storeIcon} 單點(元)</div>
+              <div class="text-xl font-black text-blue-700 tabular-nums">${state.s2Single}</div>
+            </div>
+            <div class="rounded-xl bg-emerald-50 border-2 border-emerald-400 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-emerald-700">🔒 固定加價</div>
+              <div class="text-xl font-black text-emerald-700 tabular-nums">${t.upgradeFee}</div>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `
+            <div class="rounded-xl bg-blue-50 border-2 border-blue-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-blue-700">${t.storeIcon} 單點(元)</div>
+              <div class="text-xl font-black text-blue-700 tabular-nums">${state.s2Single}</div>
+            </div>
+            <div class="rounded-xl bg-purple-50 border-2 border-purple-300 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-purple-700">🍱 套餐(元)</div>
+              <div class="text-xl font-black text-purple-700 tabular-nums">${combo}</div>
+            </div>
+            <div class="rounded-xl bg-emerald-50 border-2 border-emerald-400 py-1.5 px-1">
+              <div class="text-[11px] font-bold text-emerald-700">🔒 固定加價</div>
+              <div class="text-xl font-black text-emerald-700 tabular-nums">${t.upgradeFee}</div>
+            </div>
+          `;
+        }
+      } else if (state.stage === "3") {
+        const p = state.s3Problem;
+        sub.textContent = "線段已知與未知對照";
+        container.innerHTML = `
+          <div class="rounded-xl bg-indigo-50 border-2 border-indigo-300 py-1.5 px-1">
+            <div class="text-[11px] font-bold text-indigo-700">💰 兩份總價</div>
+            <div class="text-lg sm:text-xl font-black text-indigo-800 tabular-nums">${p.total}</div>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border-2 border-emerald-400 py-1.5 px-1">
+            <div class="text-[11px] font-bold text-emerald-700">🔒 升級加價</div>
+            <div class="text-lg sm:text-xl font-black text-emerald-700 tabular-nums">${p.diff}</div>
+          </div>
+          <div class="rounded-xl bg-blue-50 border-2 border-blue-300 py-1.5 px-1">
+            <div class="text-[11px] font-bold text-blue-700">❓ 單點一份</div>
+            <div class="text-lg sm:text-xl font-black text-blue-700 tabular-nums">${state.s3UserSingle !== null ? state.s3UserSingle : "？"}</div>
+          </div>
+        `;
+      }
+    }
+
+    // 累積觀察紀錄表渲染
+    function renderObservationTable() {
+      const titleEl = document.getElementById("obs-table-title");
+      const clearBtn = document.getElementById("btn-clear-table");
+      const thead = document.getElementById("obs-table-head");
+      const tbody = document.getElementById("obs-table-body");
+
+      if (state.stage === "1A" || state.stage === "1B") {
+        clearBtn.classList.remove("hidden");
+        const t = state.stage === "1A" ? STAGE_1A_TRIALS[state.trialIndex["1A"]] : STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        const rows = state.obsTables[state.stage];
+
+        if (state.stage === "1A") {
+          const olderFirst = t.giveSide === "older";
+          titleEl.textContent = "📋 年齡變化觀察紀錄表";
+          thead.innerHTML = olderFirst
+            ? `<tr><th class="py-1.5 px-2 text-purple-700">較大者(歲)</th><th class="py-1.5 px-2 text-blue-700">較小者(歲)</th><th class="py-1.5 px-2 text-emerald-700">🔒 年齡差</th></tr>`
+            : `<tr><th class="py-1.5 px-2 text-blue-700">較小者(歲)</th><th class="py-1.5 px-2 text-purple-700">較大者(歲)</th><th class="py-1.5 px-2 text-emerald-700">🔒 年齡差</th></tr>`;
+          if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="3" class="py-3 text-xs font-bold text-slate-400">拖動線段後，按「📝 記一筆觀察」比較年齡差！</td></tr>`;
+          } else {
+            tbody.innerHTML = rows.map((r, i) => `
+              <tr class="${i === rows.length - 1 ? "bg-amber-50/70" : "bg-white"}">
+                <td class="py-1.5 tabular-nums ${olderFirst ? "text-purple-700" : "text-blue-700"}">${olderFirst ? `${r.olderLabel} ${r.older}` : `${r.youngerLabel} ${r.younger}`}</td>
+                <td class="py-1.5 tabular-nums ${olderFirst ? "text-blue-700" : "text-purple-700"}">${olderFirst ? `${r.youngerLabel} ${r.younger}` : `${r.olderLabel} ${r.older}`}</td>
+                <td class="py-1.5 tabular-nums text-emerald-700 font-black">${r.diff} 歲</td>
+              </tr>
+            `).join("");
+          }
+        } else {
+          titleEl.textContent = "📋 時間移動觀察紀錄表";
+          thead.innerHTML = `<tr><th class="py-1.5 px-1.5 text-slate-600">時間點</th><th class="py-1.5 px-1.5 text-purple-700">${t.olderLabel}</th><th class="py-1.5 px-1.5 text-blue-700">${t.youngerLabel}</th><th class="py-1.5 px-1.5 text-emerald-700">🔒 差</th></tr>`;
+          if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-3 text-xs font-bold text-slate-400">鎖定固定差並移動時間後，按「📝 記一筆觀察」！</td></tr>`;
+          } else {
+            tbody.innerHTML = rows.map((r, i) => `
+              <tr class="${i === rows.length - 1 ? "bg-amber-50/70" : "bg-white"}">
+                <td class="py-1.5 text-xs text-slate-700">${r.timeLabel}</td>
+                <td class="py-1.5 tabular-nums text-purple-700">${r.older} 歲</td>
+                <td class="py-1.5 tabular-nums text-blue-700">${r.younger} 歲</td>
+                <td class="py-1.5 tabular-nums text-emerald-700 font-black">${r.diff} 歲</td>
+              </tr>
+            `).join("");
+          }
+        }
+      } else if (state.stage === "2") {
+        clearBtn.classList.remove("hidden");
+        titleEl.textContent = "📋 單點 vs 套餐・價格觀察紀錄表";
+        thead.innerHTML = `<tr><th class="py-1.5 px-1.5 text-slate-600">店家/餐點</th><th class="py-1.5 px-1.5 text-blue-700">單點(元)</th><th class="py-1.5 px-1.5 text-purple-700">套餐(元)</th><th class="py-1.5 px-1.5 text-emerald-700">🔒 加價</th></tr>`;
+        const rows = state.obsTables["2"];
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" class="py-3 text-xs font-bold text-slate-400">點選餐點或拉動價錢後，按「📝 記一筆觀察」！</td></tr>`;
+        } else {
+          tbody.innerHTML = rows.map((r, i) => `
+            <tr class="${i === rows.length - 1 ? "bg-amber-50/70" : "bg-white"}">
+              <td class="py-1.5 text-xs text-slate-700 truncate max-w-[90px]">${r.label}</td>
+              <td class="py-1.5 tabular-nums text-blue-700">${r.single}</td>
+              <td class="py-1.5 tabular-nums text-purple-700">${r.combo}</td>
+              <td class="py-1.5 tabular-nums text-emerald-700 font-black">${r.diff}</td>
+            </tr>
+          `).join("");
+        }
+      } else if (state.stage === "3") {
+        clearBtn.classList.add("hidden");
+        const p = state.s3Problem;
+        titleEl.textContent = `📋 ${p.scenario.store}・解題步驟紀錄`;
+        thead.innerHTML = `<tr><th class="py-1.5 px-2 text-slate-600">觀察項目</th><th class="py-1.5 px-2 text-slate-700">數值</th></tr>`;
+
+        const remDisp = state.s3UserRem !== null ? `${state.s3UserRem} 元` : "尚未填入";
+        const singleDisp = state.s3UserSingle !== null ? `${state.s3UserSingle} 元` : "尚未填入";
+        const comboDisp = state.s3UserCombo !== null ? `${state.s3UserCombo} 元` : "（選填）";
+
+        tbody.innerHTML = `
+          <tr class="bg-white">
+            <td class="py-1.5 text-xs font-bold text-indigo-800">原本總價（單點與套餐）</td>
+            <td class="py-1.5 tabular-nums text-indigo-700 font-black">${p.total} 元</td>
+          </tr>
+          <tr class="bg-white">
+            <td class="py-1.5 text-xs font-bold text-emerald-800">固定升級加價</td>
+            <td class="py-1.5 tabular-nums text-emerald-700 font-black">${p.diff} 元</td>
+          </tr>
+          <tr class="${state.s3DiffRemoved && !state.s3RemConfirmed ? "bg-amber-50" : "bg-white"}">
+            <td class="py-1.5 text-xs font-bold text-slate-700">① 拿掉加價後剩兩段</td>
+            <td class="py-1.5 tabular-nums ${state.s3RemConfirmed ? "text-emerald-700 font-black" : "text-slate-500"}">${remDisp}</td>
+          </tr>
+          <tr class="${state.s3RemConfirmed && state.s3UserSingle !== p.single ? "bg-amber-50" : "bg-white"}">
+            <td class="py-1.5 text-xs font-bold text-blue-800">② 單點一份價錢</td>
+            <td class="py-1.5 tabular-nums ${state.s3UserSingle === p.single ? "text-blue-700 font-black" : "text-slate-500"}">${singleDisp}</td>
+          </tr>
+          <tr class="bg-slate-50/60">
+            <td class="py-1.5 text-xs font-bold text-purple-800">✨ 套餐一份價錢</td>
+            <td class="py-1.5 tabular-nums text-purple-700 font-bold">${comboDisp}</td>
+          </tr>
+        `;
+      }
+    }
+
+    function recordCurrentObservation(source = "manual") {
+      if (state.stage === "1A") {
+        const t = STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        const list = state.obsTables["1A"];
+        const exists = list.some(r => r.older === state.olderAge && r.younger === state.youngerAge && r.diff === t.diff);
+        if (!exists) {
+          list.push({ olderLabel: t.olderLabel, youngerLabel: t.youngerLabel, older: state.olderAge, younger: state.youngerAge, diff: t.diff });
+          renderObservationTable();
+        }
+        if (source === "manual") {
+          logEvent("tap", "btn_record_obs", `older_${state.olderAge}_younger_${state.youngerAge}_diff_${t.diff}`);
+          showBanner(`📝 已記進表格！${t.youngerLabel} ${state.youngerAge} 歲、${t.olderLabel} ${state.olderAge} 歲，差距鎖定 ${t.diff} 歲！`, "success");
+        }
+      } else if (state.stage === "1B") {
+        const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        const delta = state.olderAge - t.initOlder;
+        const timeLabel = delta === 0 ? "今年" : (delta > 0 ? `${delta} 年後` : `${Math.abs(delta)} 年前`);
+        const list = state.obsTables["1B"];
+        const exists = list.some(r => r.older === state.olderAge && r.younger === state.youngerAge && r.timeLabel === timeLabel);
+        if (!exists) {
+          list.push({ timeLabel, older: state.olderAge, younger: state.youngerAge, diff: t.diff });
+          renderObservationTable();
+        }
+        if (source === "manual") {
+          logEvent("tap", "btn_record_obs", `time_${timeLabel}_older_${state.olderAge}_younger_${state.youngerAge}`);
+          showBanner(`📝 已記下【${timeLabel}】：${t.olderLabel} ${state.olderAge} 歲、${t.youngerLabel} ${state.youngerAge} 歲，相差一樣是 ${t.diff} 歲！`, "success");
+        }
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        const combo = state.s2Single + t.upgradeFee;
+        const found = t.menu.find(m => m.single === state.s2Single);
+        const label = found ? found.name : `${t.storeName.slice(0, 2)}自訂`;
+        const list = state.obsTables["2"];
+        const exists = list.some(r => r.single === state.s2Single && r.diff === t.upgradeFee);
+        if (!exists) {
+          list.push({ label, single: state.s2Single, combo, diff: t.upgradeFee });
+          renderObservationTable();
+        }
+        if (source === "manual") {
+          logEvent("tap", "btn_record_obs", `single_${state.s2Single}_combo_${combo}_diff_${t.upgradeFee}`);
+          showBanner(`📝 已記進表格！單點 ${state.s2Single} 元、套餐 ${combo} 元，升級固定加價 ${t.upgradeFee} 元！`, "success");
+        }
+      }
+    }
+
+    function renderStageWorkspace() {
+      if (state.stage === "1A" || state.stage === "1B") {
+        renderAgeWorkspace();
+      } else if (state.stage === "2") {
+        renderStage2Workspace();
+      } else if (state.stage === "3") {
+        renderStage3Workspace();
+      }
+    }
+
+    // =========================================================================
+    // 右側操作區：階段 1A / 1B（雙線段年齡圖・鎖定固定差同步拖曳）
+    // =========================================================================
+    function renderAgeWorkspace() {
+      const panel = document.getElementById("interactive-stage-panel");
+      const is1B = state.stage === "1B";
+      const t = is1B ? STAGE_1B_TRIALS[state.trialIndex["1B"]] : STAGE_1A_TRIALS[state.trialIndex["1A"]];
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-base sm:text-lg font-black text-slate-800">${t.olderIcon}${t.youngerIcon} ${t.olderLabel}與${t.youngerLabel}・年齡線段同步台</span>
+          <span id="age-lock-pill" class="text-xs font-black px-2.5 py-1 rounded-full border-2"></span>
+        </div>
+
+        <div class="flex-1 flex flex-col bg-slate-50 rounded-2xl border-2 border-slate-200 p-3 sm:p-4">
+          <div class="w-full max-w-2xl mx-auto my-auto flex flex-col gap-3.5">
+
+            <!-- 1B 專屬：先找出並鎖定固定差的互動列 -->
+            ${is1B ? `
+              <div class="bg-white rounded-2xl border-2 ${state.diffLocked ? "border-emerald-300" : "border-amber-300"} p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                <div class="flex flex-col">
+                  <span class="text-xs sm:text-sm font-black ${state.diffLocked ? "text-emerald-800" : "text-amber-950"}">
+                    ${state.diffLocked ? "🔒 固定差已鎖定！現在拖曳任一條都會一起移動" : "① 先量量看兩條線段中間，兩人相差幾歲？"}
+                  </span>
+                  <span id="s1b-timeline-hint" class="text-xs font-bold text-slate-500 mt-0.5"></span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${!state.diffLocked ? `
+                    <button id="s1b-diff-btn" type="button" class="tap-target px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-500 text-amber-950 font-black text-sm tabular-nums flex items-center gap-1 shadow-sm">
+                      <span>📏 年齡差：</span>
+                      <span id="s1b-diff-num" class="text-base">${state.s1bUserDiff !== null ? state.s1bUserDiff : "？"}</span>
+                      <span>歲 ⌨️</span>
+                    </button>
+                    <button id="btn-s1b-lock" type="button" class="tap-target px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm shadow transition flex items-center gap-1">
+                      <span>🔒</span><span>固定年齡差</span>
+                    </button>
+                  ` : `
+                    <span id="s1b-time-badge" class="px-3 py-1.5 rounded-xl bg-indigo-100 border-2 border-indigo-300 text-indigo-900 font-black text-sm tabular-nums"></span>
+                    <button id="btn-s1b-unlock" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs">
+                      ↺ 重測差
+                    </button>
+                  `}
+                </div>
+              </div>
+            ` : `
+              <div class="bg-emerald-50 rounded-2xl border-2 border-emerald-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-black text-emerald-900">
+                <span>🔒 固定年齡差：${t.diff} 歲（不管拖曳誰，綠色差距永遠不變！）</span>
+                <span class="text-emerald-700">↔ 兩條線段都可以拖拉</span>
+              </div>
+            `}
+
+            <!-- 雙列年齡線段圖（0~30 歲等分尺規，灰色實線 #94a3b8） -->
+            <div class="bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 shadow-sm flex flex-col gap-3">
+              <!-- 上方刻度軸 -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0"></div>
+                <div class="flex-1 flex justify-between text-[11px] font-black text-slate-500 tabular-nums px-0.5">
+                  <span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30歲</span>
+                </div>
+              </div>
+
+              <!-- 較大者線段軌道（哥哥 / 姊姊 - 紫色） -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0 text-right leading-tight">
+                  <div class="text-xs sm:text-sm font-black text-purple-800">${t.olderIcon} ${t.olderLabel}</div>
+                  <div id="age-older-readout" class="text-sm sm:text-base font-black text-purple-700 tabular-nums"></div>
+                </div>
+                <div id="age-older-track" class="touch-none-el relative flex-1 h-14 rounded-xl bg-slate-100 border-2 overflow-visible cursor-pointer select-none shadow-inner" style="border-color:#94a3b8;">
+                  <!-- 30 等分灰實線網格 -->
+                  <div class="absolute inset-0 pointer-events-none rounded-[10px] overflow-hidden opacity-60" style="display:grid; grid-template-columns: repeat(30, minmax(0, 1fr));">
+                    ${Array.from({ length: 30 }, (_, i) => `
+                      <div style="border-right: ${i < 29 ? ((i + 1) % 5 === 0 ? "1.5px solid #64748b" : "1px solid #94a3b8") : "none"};" class="h-full"></div>
+                    `).join("")}
+                  </div>
+                  <!-- 紫色線段本體 -->
+                  <div id="age-older-bar" class="absolute left-0 top-0 bottom-0 bg-purple-600 rounded-l-[10px] pointer-events-none flex items-center justify-end pr-2.5 text-white font-black text-sm tabular-nums overflow-hidden"></div>
+                  <!-- 固定差區段重疊標記（鎖定時顯示斜紋綠） -->
+                  <div id="age-older-diff-seg" class="absolute top-0 bottom-0 bg-emerald-500 locked-diff-pattern pointer-events-none flex items-center justify-center text-white font-black text-xs tabular-nums overflow-hidden" style="border-left: 2px solid #94a3b8;"></div>
+                  <!-- 較大者觸控手把 -->
+                  <div id="age-older-thumb" class="touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 border-purple-700 shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20">
+                    <span class="text-base font-black text-purple-800 pointer-events-none">↔</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 較小者線段軌道（弟弟 / 妹妹 - 藍色 + 右側綠色固定差虛框） -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0 text-right leading-tight">
+                  <div class="text-xs sm:text-sm font-black text-blue-800">${t.youngerIcon} ${t.youngerLabel}</div>
+                  <div id="age-younger-readout" class="text-sm sm:text-base font-black text-blue-700 tabular-nums"></div>
+                </div>
+                <div id="age-younger-track" class="touch-none-el relative flex-1 h-14 rounded-xl bg-slate-100 border-2 overflow-visible cursor-pointer select-none shadow-inner" style="border-color:#94a3b8;">
+                  <!-- 30 等分灰實線網格 -->
+                  <div class="absolute inset-0 pointer-events-none rounded-[10px] overflow-hidden opacity-60" style="display:grid; grid-template-columns: repeat(30, minmax(0, 1fr));">
+                    ${Array.from({ length: 30 }, (_, i) => `
+                      <div style="border-right: ${i < 29 ? ((i + 1) % 5 === 0 ? "1.5px solid #64748b" : "1px solid #94a3b8") : "none"};" class="h-full"></div>
+                    `).join("")}
+                  </div>
+                  <!-- 藍色線段本體 -->
+                  <div id="age-younger-bar" class="absolute left-0 top-0 bottom-0 bg-blue-600 rounded-l-[10px] pointer-events-none flex items-center justify-center text-white font-black text-sm tabular-nums overflow-hidden"></div>
+                  <!-- 右側虛線「相差」對齊框（強調差與上方右端齊平！） -->
+                  <div id="age-gap-bracket" class="absolute top-0 bottom-0 pointer-events-none flex items-center justify-center font-black text-xs tabular-nums rounded-r-lg overflow-hidden"></div>
+                  <!-- 較小者觸控手把 -->
+                  <div id="age-younger-thumb" class="touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 border-blue-700 shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20">
+                    <span class="text-base font-black text-blue-800 pointer-events-none">↔</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 底部狀態提示列 -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold pt-1 border-t border-slate-100">
+                <span class="flex items-center gap-1.5 text-emerald-800">
+                  <span class="inline-block w-3.5 h-3.5 rounded bg-emerald-500 locked-diff-pattern"></span>
+                  <span id="age-diff-caption"></span>
+                </span>
+                <span id="age-target-status" class="text-slate-600"></span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+
+      bindAgeInteractions();
+      updateAgeVisuals();
+    }
+
+    function updateAgeVisuals() {
+      const is1B = state.stage === "1B";
+      const t = is1B ? STAGE_1B_TRIALS[state.trialIndex["1B"]] : STAGE_1A_TRIALS[state.trialIndex["1A"]];
+      const olderPct = (state.olderAge / AGE_SCALE_MAX) * 100;
+      const youngerPct = (state.youngerAge / AGE_SCALE_MAX) * 100;
+      const diffPct = olderPct - youngerPct;
+
+      const lockPill = document.getElementById("age-lock-pill");
+      if (lockPill) {
+        if (state.diffLocked) {
+          lockPill.className = "text-xs font-black px-2.5 py-1 rounded-full border-2 bg-emerald-100 border-emerald-400 text-emerald-900";
+          lockPill.textContent = `🔒 年齡差鎖定 ${t.diff} 歲`;
+        } else {
+          lockPill.className = "text-xs font-black px-2.5 py-1 rounded-full border-2 bg-amber-100 border-amber-400 text-amber-950";
+          lockPill.textContent = "🔓 待測量固定差";
+        }
+      }
+
+      const oRead = document.getElementById("age-older-readout");
+      const yRead = document.getElementById("age-younger-readout");
+      if (oRead) oRead.textContent = `${state.olderAge} 歲`;
+      if (yRead) yRead.textContent = `${state.youngerAge} 歲`;
+
+      const oBar = document.getElementById("age-older-bar");
+      const oDiffSeg = document.getElementById("age-older-diff-seg");
+      const oThumb = document.getElementById("age-older-thumb");
+      const yBar = document.getElementById("age-younger-bar");
+      const yGap = document.getElementById("age-gap-bracket");
+      const yThumb = document.getElementById("age-younger-thumb");
+
+      if (oBar) {
+        // 紫色本體顯示與較小者齊平的部分
+        oBar.style.width = `${youngerPct}%`;
+        oBar.textContent = youngerPct >= 14 ? `${state.youngerAge}` : "";
+      }
+      if (oDiffSeg) {
+        oDiffSeg.style.left = `${youngerPct}%`;
+        oDiffSeg.style.width = `${Math.max(0, diffPct)}%`;
+        oDiffSeg.className = state.diffLocked
+          ? "absolute top-0 bottom-0 bg-emerald-500 locked-diff-pattern pointer-events-none flex items-center justify-center text-white font-black text-xs tabular-nums overflow-hidden"
+          : "absolute top-0 bottom-0 bg-amber-400 pointer-events-none flex items-center justify-center text-amber-950 font-black text-xs tabular-nums overflow-hidden";
+        oDiffSeg.textContent = state.diffLocked ? `差${t.diff}` : "？";
+      }
+      if (oThumb) {
+        oThumb.style.left = `${olderPct}%`;
+        oThumb.style.opacity = state.diffLocked ? "1" : "0.35";
+        oThumb.style.cursor = state.diffLocked ? "grab" : "not-allowed";
+      }
+      if (yBar) {
+        yBar.style.width = `${youngerPct}%`;
+        yBar.textContent = youngerPct >= 14 ? `${state.youngerAge}` : "";
+      }
+      if (yGap) {
+        yGap.style.left = `${youngerPct}%`;
+        yGap.style.width = `${Math.max(0, diffPct)}%`;
+        yGap.className = state.diffLocked
+          ? "absolute top-0 bottom-0 border-2 border-dashed border-emerald-600 bg-emerald-50/90 text-emerald-800 pointer-events-none flex items-center justify-center font-black text-xs tabular-nums rounded-r-lg overflow-hidden"
+          : "absolute top-0 bottom-0 border-2 border-dashed border-amber-500 bg-amber-50/95 text-amber-900 pointer-events-none flex items-center justify-center font-black text-xs tabular-nums rounded-r-lg overflow-hidden";
+        yGap.textContent = state.diffLocked ? `🔒 ${t.diff}歲` : `差 ？歲`;
+      }
+      if (yThumb) {
+        yThumb.style.left = `${youngerPct}%`;
+        yThumb.style.opacity = state.diffLocked ? "1" : "0.35";
+        yThumb.style.cursor = state.diffLocked ? "grab" : "not-allowed";
+      }
+
+      const diffCap = document.getElementById("age-diff-caption");
+      if (diffCap) {
+        diffCap.textContent = state.diffLocked
+          ? `兩條線段永遠相差 ${t.diff} 歲`
+          : `比對 ${t.youngerLabel} ${t.initYounger} 歲到 ${t.olderLabel} ${t.initOlder} 歲之間相差幾格`;
+      }
+
+      // 1B 時間變化標籤
+      if (is1B) {
+        const diffNum = document.getElementById("s1b-diff-num");
+        if (diffNum) diffNum.textContent = state.s1bUserDiff !== null ? state.s1bUserDiff : "？";
+
+        const delta = state.olderAge - t.initOlder;
+        const badge = document.getElementById("s1b-time-badge");
+        const hintLine = document.getElementById("s1b-timeline-hint");
+        const timeStr = delta === 0
+          ? "📍 今年（起始位置）"
+          : (delta > 0 ? `⏩ 過了 ${delta} 年（${delta} 年後）` : `⏪ 回到 ${Math.abs(delta)} 年前`);
+        if (badge) {
+          badge.textContent = timeStr;
+          badge.className = delta === t.shiftYears
+            ? "px-3 py-1.5 rounded-xl bg-emerald-100 border-2 border-emerald-500 text-emerald-900 font-black text-sm tabular-nums"
+            : "px-3 py-1.5 rounded-xl bg-indigo-100 border-2 border-indigo-300 text-indigo-900 font-black text-sm tabular-nums";
+        }
+        if (hintLine) {
+          hintLine.textContent = state.diffLocked
+            ? `目標：移到「${t.shiftYears > 0 ? t.shiftYears + " 年後" : Math.abs(t.shiftYears) + " 年前"}」`
+            : `今年：${t.olderLabel} ${t.initOlder} 歲・${t.youngerLabel} ${t.initYounger} 歲`;
+        }
+      }
+
+      const status = document.getElementById("age-target-status");
+      if (status) {
+        if (is1B && !state.diffLocked) {
+          status.textContent = "請先填入年齡差並按「🔒 固定年齡差」";
+          status.className = "text-amber-800 font-black";
+        } else if (state.youngerAge === t.targetYounger) {
+          status.textContent = "✨ 已對準題目目標！可以檢查這題囉";
+          status.className = "text-emerald-700 font-black";
+        } else {
+          status.textContent = "↔ 拖曳紫色或藍色圓形手把都會同步移動！";
+          status.className = "text-slate-600 font-bold";
+        }
+      }
+    }
+
+    function bindAgeInteractions() {
+      const is1B = state.stage === "1B";
+      const t = is1B ? STAGE_1B_TRIALS[state.trialIndex["1B"]] : STAGE_1A_TRIALS[state.trialIndex["1A"]];
+
+      if (is1B) {
+        const diffBtn = document.getElementById("s1b-diff-btn");
+        if (diffBtn) {
+          diffBtn.addEventListener("click", () => {
+            logEvent("tap", "s1b_open_diff_keypad", "diff");
+            openKeypadModal("s1b_diff");
+          });
+        }
+        const lockBtn = document.getElementById("btn-s1b-lock");
+        if (lockBtn) {
+          lockBtn.addEventListener("click", () => {
+            clearHintsAndFeedback();
+            if (state.s1bUserDiff === t.diff) {
+              pushHistorySnapshot();
+              state.diffLocked = true;
+              logEvent("tap", "btn_s1b_lock_diff", `ok_${t.diff}`);
+              const dirHint = t.shiftYears > 0 ? `往右推動 ${t.shiftYears} 年後` : `往左移動 ${Math.abs(t.shiftYears)} 年前`;
+              showBanner(`🔒 年齡差 ${t.diff} 歲已經鎖定！現在拖曳任一條線段${dirHint}觀察兩人新歲數吧！`, "success");
+              renderAll();
+            } else {
+              logEvent("tap", "btn_s1b_lock_diff_retry", `val_${state.s1bUserDiff}`);
+              showBanner(`再數一次看看！從 ${t.youngerLabel} ${t.initYounger} 歲到 ${t.olderLabel} ${t.initOlder} 歲之間，黃色格子一共有幾格？`, "encourage");
+            }
+          });
+        }
+        const unlockBtn = document.getElementById("btn-s1b-unlock");
+        if (unlockBtn) {
+          unlockBtn.addEventListener("click", () => {
+            pushHistorySnapshot();
+            state.olderAge = t.initOlder;
+            state.youngerAge = t.initYounger;
+            state.diffLocked = false;
+            logEvent("tap", "btn_s1b_unlock", "re_measure");
+            clearHintsAndFeedback();
+            renderAll();
+          });
+        }
+      }
+
+      // 綁定兩條線段同步拖曳（鎖定後不管拖曳誰，另一條都精準保持差值！）
+      const bindOneTrack = (trackId, role) => {
+        const track = document.getElementById(trackId);
+        if (!track) return;
+
+        let activePointer = null;
+        let startPerf = 0;
+
+        const applyFromX = (clientX) => {
+          const rect = track.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          const rawVal = Math.round(ratio * AGE_SCALE_MAX);
+          if (role === "older") {
+            const clampedOlder = Math.max(t.diff, Math.min(AGE_SCALE_MAX, rawVal));
+            state.olderAge = clampedOlder;
+            state.youngerAge = clampedOlder - t.diff;
+          } else {
+            const clampedYounger = Math.max(0, Math.min(AGE_SCALE_MAX - t.diff, rawVal));
+            state.youngerAge = clampedYounger;
+            state.olderAge = clampedYounger + t.diff;
+          }
+        };
+
+        track.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          stopAutoPlay();
+          clearHintsAndFeedback();
+
+          if (!state.diffLocked) {
+            showBanner(`先點擊「📏 年齡差：？ 歲」並按「🔒 固定年齡差」，鎖住後就能同步拖曳囉！`, "hint");
+            glowEl("s1b-diff-btn");
+            return;
+          }
+
+          pushHistorySnapshot();
+          activePointer = e.pointerId;
+          startPerf = performance.now();
+          applyFromX(e.clientX);
+          logEvent("drag_start", `age_${role}_slider`, `o_${state.olderAge}_y_${state.youngerAge}`, startPerf);
+          renderLiveSyncAndStage();
+
+          try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        track.addEventListener("pointermove", (e) => {
+          if (activePointer !== e.pointerId) return;
+          e.preventDefault();
+          const prevY = state.youngerAge;
+          applyFromX(e.clientX);
+          if (state.youngerAge !== prevY) {
+            renderLiveSyncAndStage();
+          }
+        });
+
+        const endDrag = (e) => {
+          if (activePointer !== e.pointerId) return;
+          const endPerf = performance.now();
+          recordDragSpan(startPerf, endPerf, `age_${role}_slider`, `o_${state.olderAge}_y_${state.youngerAge}`);
+          activePointer = null;
+        };
+
+        track.addEventListener("pointerup", endDrag);
+        track.addEventListener("pointercancel", endDrag);
+      };
+
+      bindOneTrack("age-older-track", "older");
+      bindOneTrack("age-younger-track", "younger");
+    }
+
+    function toggleAgeAutoPlay() {
+      if (state.autoPlayTimer !== null) {
+        stopAutoPlay();
+        return;
+      }
+      if (!state.diffLocked) {
+        showBanner("先完成並鎖定「固定年齡差」，再按「▶️ 自動變化」觀察兩人怎麼同步長大！", "hint");
+        return;
+      }
+      const is1B = state.stage === "1B";
+      const t = is1B ? STAGE_1B_TRIALS[state.trialIndex["1B"]] : STAGE_1A_TRIALS[state.trialIndex["1A"]];
+      clearHintsAndFeedback();
+      logEvent("tap", "btn_auto_play", "start_age");
+
+      const btn = document.getElementById("btn-auto-play");
+      if (btn) btn.innerHTML = `<span>⏸️</span><span>停止變化</span>`;
+
+      let dir = state.olderAge >= AGE_SCALE_MAX - 2 ? -1 : 1;
+      state.autoPlayTimer = setInterval(() => {
+        if (state.olderAge >= AGE_SCALE_MAX - 1) dir = -1;
+        if (state.youngerAge <= 1) dir = 1;
+        const nextY = Math.max(0, Math.min(AGE_SCALE_MAX - t.diff, state.youngerAge + dir));
+        state.youngerAge = nextY;
+        state.olderAge = nextY + t.diff;
+        renderLiveSyncAndStage();
+      }, 650);
+    }
+
+    // =========================================================================
+    // 右側操作區：階段 2（單點與升級套餐・菜單點選比較 + 雙軌鎖定差價拉霸）
+    // =========================================================================
+    function renderStage2Workspace() {
+      const panel = document.getElementById("interactive-stage-panel");
+      const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+      const maxS = t.maxScale;
+      const tickMarks = maxS === 160 ? [0, 40, 80, 120, 160] : (maxS === 200 ? [0, 50, 100, 150, 200] : [0, 60, 120, 180, 240, 260]);
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-base sm:text-lg font-black text-slate-800">${t.storeIcon} ${t.storeName}・單點升級套餐比較台</span>
+          <span class="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-100 border-2 border-emerald-400 text-emerald-900">
+            🔒 升級套餐固定多加 ${t.upgradeFee} 元
+          </span>
+        </div>
+
+        <div class="flex-1 flex flex-col bg-slate-50 rounded-2xl border-2 border-slate-200 p-3 sm:p-4">
+          <div class="w-full max-w-2xl mx-auto my-auto flex flex-col gap-3.5">
+
+            <!-- 可點擊比較的餐廳菜單卡（點擊直接套用價格，並提示記進表格） -->
+            <div class="flex flex-col gap-1.5">
+              <div class="text-xs font-black text-slate-600">
+                ${t.giveSide === "single" ? "👇 點選不同餐點，觀察套餐價錢怎麼跟著變：" : "👇 點選不同範例餐點參考（再拖曳上方找出神秘套餐！）："}
+              </div>
+              <div id="s2-menu-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${t.menu.map(m => `
+                  <button
+                    type="button"
+                    data-menu-single="${m.single}"
+                    class="s2-menu-card tap-target p-2 rounded-2xl border-2 bg-white hover:bg-blue-50 transition flex flex-col items-center justify-center gap-0.5 shadow-sm"
+                  >
+                    <span class="text-xl leading-none">${m.icon}</span>
+                    <span class="text-xs font-black text-slate-800">${m.name}</span>
+                    <span class="text-xs font-extrabold text-blue-700 tabular-nums">單點 ${m.single} 元</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            <!-- 雙軌鎖定差價價格線段圖 -->
+            <div class="bg-white rounded-2xl border-2 border-slate-200 p-3 sm:p-4 shadow-sm flex flex-col gap-3">
+              <!-- 上方刻度軸 -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0"></div>
+                <div class="flex-1 flex justify-between text-[11px] font-black text-slate-500 tabular-nums px-0.5">
+                  ${tickMarks.map(v => `<span>${v}</span>`).join("")}
+                </div>
+              </div>
+
+              <!-- 套餐線段（紫 + 綠固定加價） -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0 text-right leading-tight">
+                  <div class="text-xs sm:text-sm font-black text-purple-800">🍱 套餐</div>
+                  <div id="s2-combo-readout" class="text-sm sm:text-base font-black text-purple-700 tabular-nums"></div>
+                </div>
+                <div id="s2-combo-track" class="touch-none-el relative flex-1 h-14 rounded-xl bg-slate-100 border-2 overflow-visible cursor-pointer select-none shadow-inner" style="border-color:#94a3b8;">
+                  <div class="absolute inset-0 pointer-events-none rounded-[10px] overflow-hidden opacity-45" style="display:grid; grid-template-columns: repeat(20, minmax(0, 1fr));">
+                    ${Array.from({ length: 20 }, (_, i) => `
+                      <div style="border-right: ${i < 19 ? "1px solid #94a3b8" : "none"};" class="h-full"></div>
+                    `).join("")}
+                  </div>
+                  <div id="s2-combo-base" class="absolute left-0 top-0 bottom-0 bg-purple-600 rounded-l-[10px] pointer-events-none flex items-center justify-center text-white font-black text-xs sm:text-sm tabular-nums overflow-hidden"></div>
+                  <div id="s2-combo-fee" class="absolute top-0 bottom-0 bg-emerald-500 locked-diff-pattern pointer-events-none flex items-center justify-center text-white font-black text-[11px] sm:text-xs tabular-nums overflow-hidden" style="border-left: 2px solid #94a3b8;"></div>
+                  <div id="s2-combo-thumb" class="touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 border-purple-700 shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20">
+                    <span class="text-base font-black text-purple-800 pointer-events-none">↔</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 單點線段（藍 + 固定加價虛線對齊框） -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-16 sm:w-20 shrink-0 text-right leading-tight">
+                  <div class="text-xs sm:text-sm font-black text-blue-800">${t.storeIcon} 單點</div>
+                  <div id="s2-single-readout" class="text-sm sm:text-base font-black text-blue-700 tabular-nums"></div>
+                </div>
+                <div id="s2-single-track" class="touch-none-el relative flex-1 h-14 rounded-xl bg-slate-100 border-2 overflow-visible cursor-pointer select-none shadow-inner" style="border-color:#94a3b8;">
+                  <div class="absolute inset-0 pointer-events-none rounded-[10px] overflow-hidden opacity-45" style="display:grid; grid-template-columns: repeat(20, minmax(0, 1fr));">
+                    ${Array.from({ length: 20 }, (_, i) => `
+                      <div style="border-right: ${i < 19 ? "1px solid #94a3b8" : "none"};" class="h-full"></div>
+                    `).join("")}
+                  </div>
+                  <div id="s2-single-bar" class="absolute left-0 top-0 bottom-0 bg-blue-600 rounded-l-[10px] pointer-events-none flex items-center justify-center text-white font-black text-xs sm:text-sm tabular-nums overflow-hidden"></div>
+                  <div id="s2-fee-bracket" class="absolute top-0 bottom-0 border-2 border-dashed border-emerald-600 bg-emerald-50/90 text-emerald-800 pointer-events-none flex items-center justify-center font-black text-[11px] sm:text-xs tabular-nums rounded-r-lg overflow-hidden"></div>
+                  <div id="s2-single-thumb" class="touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 border-blue-700 shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20">
+                    <span class="text-base font-black text-blue-800 pointer-events-none">↔</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold pt-1 border-t border-slate-100">
+                <span class="flex items-center gap-1.5 text-emerald-800">
+                  <span class="inline-block w-3.5 h-3.5 rounded bg-emerald-500 locked-diff-pattern"></span>
+                  <span>不管單點多少錢，升級都固定多加 ${t.upgradeFee} 元</span>
+                </span>
+                <span id="s2-target-status" class="text-slate-600"></span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+
+      bindStage2Interactions();
+      updateStage2Visuals();
+    }
+
+    function updateStage2Visuals() {
+      const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+      const single = state.s2Single;
+      const combo = single + t.upgradeFee;
+      const singlePct = (single / t.maxScale) * 100;
+      const comboPct = (combo / t.maxScale) * 100;
+      const feePct = comboPct - singlePct;
+
+      // 高亮目前選中的菜單卡片
+      document.querySelectorAll(".s2-menu-card").forEach(card => {
+        const val = Number(card.dataset.menuSingle);
+        const active = val === single;
+        card.className = active
+          ? "s2-menu-card tap-target p-2 rounded-2xl border-2 border-blue-600 bg-blue-50 ring-2 ring-blue-200 transition flex flex-col items-center justify-center gap-0.5 shadow-sm"
+          : "s2-menu-card tap-target p-2 rounded-2xl border-2 border-slate-200 bg-white hover:bg-blue-50/70 transition flex flex-col items-center justify-center gap-0.5 shadow-sm";
+      });
+
+      const cRead = document.getElementById("s2-combo-readout");
+      const sRead = document.getElementById("s2-single-readout");
+      if (cRead) cRead.textContent = `${combo} 元`;
+      if (sRead) sRead.textContent = `${single} 元`;
+
+      const cBase = document.getElementById("s2-combo-base");
+      const cFee = document.getElementById("s2-combo-fee");
+      const cThumb = document.getElementById("s2-combo-thumb");
+      const sBar = document.getElementById("s2-single-bar");
+      const sGap = document.getElementById("s2-fee-bracket");
+      const sThumb = document.getElementById("s2-single-thumb");
+
+      if (cBase) {
+        cBase.style.width = `${singlePct}%`;
+        cBase.textContent = singlePct >= 16 ? `${single}元` : "";
+      }
+      if (cFee) {
+        cFee.style.left = `${singlePct}%`;
+        cFee.style.width = `${feePct}%`;
+        cFee.textContent = feePct >= 15 ? `加${t.upgradeFee}` : `${t.upgradeFee}`;
+      }
+      if (cThumb) cThumb.style.left = `${comboPct}%`;
+
+      if (sBar) {
+        sBar.style.width = `${singlePct}%`;
+        sBar.textContent = singlePct >= 16 ? `${single}元` : "";
+      }
+      if (sGap) {
+        sGap.style.left = `${singlePct}%`;
+        sGap.style.width = `${feePct}%`;
+        sGap.textContent = feePct >= 16 ? `🔒 ${t.upgradeFee}元` : `${t.upgradeFee}`;
+      }
+      if (sThumb) sThumb.style.left = `${singlePct}%`;
+
+      const status = document.getElementById("s2-target-status");
+      if (status) {
+        if (single === t.targetSingle) {
+          status.textContent = "✨ 已對準題目目標！可以記錄並檢查這題囉";
+          status.className = "text-emerald-700 font-black";
+        } else {
+          status.textContent = t.giveSide === "single"
+            ? `目標：單點 ${t.targetSingle} 元`
+            : `目標：套餐 ${t.targetCombo} 元`;
+          status.className = "text-amber-700 font-black";
+        }
+      }
+    }
+
+    function bindStage2Interactions() {
+      const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+
+      // 菜單卡點擊直接切換
+      document.querySelectorAll(".s2-menu-card").forEach(card => {
+        card.addEventListener("click", () => {
+          clearHintsAndFeedback();
+          pushHistorySnapshot();
+          const val = Number(card.dataset.menuSingle);
+          state.s2Single = val;
+          if (!state.s2VisitedItems.includes(val)) state.s2VisitedItems.push(val);
+          logEvent("tap", "s2_menu_card", `single_${val}_combo_${val + t.upgradeFee}`);
+          renderLiveSyncAndStage();
+        });
+      });
+
+      // 雙軌鎖定差價拖曳
+      const bindMenuTrack = (trackId, role) => {
+        const track = document.getElementById(trackId);
+        if (!track) return;
+
+        let activePointer = null;
+        let startPerf = 0;
+
+        const applyFromX = (clientX) => {
+          const rect = track.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          const snapped = Math.round((ratio * t.maxScale) / t.step) * t.step;
+          if (role === "combo") {
+            const clampedCombo = Math.max(t.upgradeFee, Math.min(t.maxScale, snapped));
+            state.s2Single = clampedCombo - t.upgradeFee;
+          } else {
+            state.s2Single = Math.max(0, Math.min(t.maxScale - t.upgradeFee, snapped));
+          }
+        };
+
+        track.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          clearHintsAndFeedback();
+          pushHistorySnapshot();
+          activePointer = e.pointerId;
+          startPerf = performance.now();
+          applyFromX(e.clientX);
+          logEvent("drag_start", `s2_${role}_slider`, `single_${state.s2Single}`, startPerf);
+          renderLiveSyncAndStage();
+          try { track.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        track.addEventListener("pointermove", (e) => {
+          if (activePointer !== e.pointerId) return;
+          e.preventDefault();
+          const prev = state.s2Single;
+          applyFromX(e.clientX);
+          if (state.s2Single !== prev) renderLiveSyncAndStage();
+        });
+
+        const endDrag = (e) => {
+          if (activePointer !== e.pointerId) return;
+          const endPerf = performance.now();
+          recordDragSpan(startPerf, endPerf, `s2_${role}_slider`, `single_${state.s2Single}_combo_${state.s2Single + t.upgradeFee}`);
+          activePointer = null;
+        };
+
+        track.addEventListener("pointerup", endDrag);
+        track.addEventListener("pointercancel", endDrag);
+      };
+
+      bindMenuTrack("s2-combo-track", "combo");
+      bindMenuTrack("s2-single-track", "single");
+    }
+
+    // =========================================================================
+    // 右側操作區：階段 3（已知 單點+套餐總價 與 加價差 → 求單點價錢）
+    // ① 拿掉多出來的加價段 → 點選剩餘總價輸入數字鍵盤
+    // ② 拖動平衡手把（或點一鍵平分）使兩份一樣長 → 確認單點一份價錢
+    // =========================================================================
+    function renderStage3Workspace() {
+      const panel = document.getElementById("interactive-stage-panel");
+      const p = state.s3Problem;
+      const sc = p.scenario;
+
+      const singlePct = (p.single / p.total) * 100;
+      const diffPct = (p.diff / p.total) * 100;
+      // 為了強調「兩份對齊比較」，兩條線段以 combo (=單點+加價) 為寬度上限
+      const singleRelPct = (p.single / p.combo) * 100;
+      const diffRelPct = 100 - singleRelPct;
+
+      const isRemActive = state.s3ActiveField === "rem";
+      const isSingleActive = state.s3ActiveField === "single";
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span class="text-base sm:text-lg font-black text-slate-800">${sc.icon} ${sc.store}・總價推算單點操作台</span>
+          <span class="text-xs font-black px-2.5 py-1 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900">
+            兩份合起來總價 ${p.total} 元
+          </span>
+        </div>
+
+        <div class="flex-1 flex flex-col bg-slate-50 rounded-2xl border-2 border-slate-200 p-2.5 sm:p-4">
+          <div class="w-full max-w-2xl mx-auto my-auto flex flex-col gap-3">
+
+            <!-- 步驟 ①：對齊線段圖 ＋ 拿掉多出的加價 -->
+            <div class="bg-white rounded-2xl border-2 ${state.s3RemConfirmed ? "border-emerald-300" : "border-slate-200"} p-3 sm:p-3.5 shadow-sm flex flex-col gap-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-black text-slate-800">
+                  ① 把套餐多出來的「<span class="text-emerald-700">加價 ${p.diff} 元</span>」先拿掉，讓兩條一樣長
+                </span>
+                ${!state.s3DiffRemoved ? `
+                  <button id="btn-s3-remove-diff" type="button" class="tap-target px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs sm:text-sm shadow transition flex items-center gap-1">
+                    <span>✂️</span><span>拿掉加價 ${p.diff} 元</span>
+                  </button>
+                ` : `
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="tray-badge-anim px-2.5 py-1 rounded-xl bg-emerald-50 border-2 border-dashed border-emerald-500 text-emerald-800 font-black text-xs tabular-nums">
+                      已拿掉：${p.diff} 元
+                    </span>
+                    <button id="s3-rem-box" type="button" class="tap-target px-3 py-1 rounded-xl border-2 font-black text-xs sm:text-sm tabular-nums transition flex items-center gap-1 ${isRemActive && !state.s3RemConfirmed ? "bg-amber-100 border-amber-500 text-amber-950 ring-4 ring-amber-200" : (state.s3RemConfirmed ? "bg-emerald-100 border-emerald-500 text-emerald-900" : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800")}">
+                      <span>剩下兩段總價：</span>
+                      <span id="s3-rem-num" class="text-base">${state.s3UserRem !== null ? state.s3UserRem : "？"}</span>
+                      <span>元 ⌨️</span>
+                    </button>
+                  </div>
+                `}
+              </div>
+
+              <!-- 雙列並排線段圖（右側以大括弧視覺標示總價） -->
+              <div class="flex items-stretch gap-2.5">
+                <div class="flex-1 flex flex-col gap-2">
+                  <!-- 上列：單點 -->
+                  <div class="flex items-center gap-2">
+                    <span class="w-14 text-right text-xs font-black text-blue-800 shrink-0">單點</span>
+                    <div class="flex-1 h-11 rounded-xl bg-slate-100/70 flex items-center overflow-hidden">
+                      <div
+                        style="width: ${singleRelPct}%;"
+                        class="h-full bg-blue-600 text-white rounded-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shadow-sm"
+                      >
+                        ${state.s3UserSingle === p.single ? `${p.single} 元` : `？ 元`}
+                      </div>
+                    </div>
+                  </div>
+                  <!-- 下列：套餐 -->
+                  <div class="flex items-center gap-2">
+                    <span class="w-14 text-right text-xs font-black text-purple-800 shrink-0">套餐</span>
+                    <div class="flex-1 h-11 rounded-xl bg-slate-100/70 flex items-center overflow-hidden">
+                      <div
+                        style="width: ${singleRelPct}%; border-right: ${state.s3DiffRemoved ? "none" : "2px solid #94a3b8"};"
+                        class="h-full bg-purple-600 text-white ${state.s3DiffRemoved ? "rounded-xl" : "rounded-l-xl"} flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shadow-sm transition-all duration-300"
+                      >
+                        ${state.s3UserSingle === p.single ? `${p.single} 元` : `和單點一樣長`}
+                      </div>
+                      <div
+                        style="width: ${diffRelPct}%; opacity: ${state.s3DiffRemoved ? "0.22" : "1"}; transform: ${state.s3DiffRemoved ? "translateX(6px)" : "translateX(0)"};"
+                        class="h-full bg-emerald-500 locked-diff-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] sm:text-xs tabular-nums transition-all duration-300 ${state.s3DiffRemoved ? "border-2 border-dashed border-emerald-600" : ""}"
+                      >
+                        ${state.s3DiffRemoved ? "已拿掉" : `加${p.diff}`}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 右側總價對照條 -->
+                <div class="w-20 sm:w-24 shrink-0 rounded-2xl border-2 ${state.s3DiffRemoved ? "border-amber-400 bg-amber-50" : "border-indigo-300 bg-indigo-50"} flex flex-col items-center justify-center p-1.5 text-center leading-tight">
+                  <span class="text-[10px] font-extrabold ${state.s3DiffRemoved ? "text-amber-800" : "text-indigo-700"}">${state.s3DiffRemoved ? "拿掉後剩" : "合起來總價"}</span>
+                  <span class="text-sm sm:text-base font-black tabular-nums ${state.s3DiffRemoved ? "text-amber-950" : "text-indigo-900"} mt-0.5">
+                    ${state.s3DiffRemoved ? (state.s3UserRem !== null ? `${state.s3UserRem}元` : "？元") : `${p.total}元`}
+                  </span>
+                  ${state.s3DiffRemoved ? `<span class="text-[10px] font-bold text-slate-500 line-through mt-0.5">原${p.total}</span>` : ""}
+                </div>
+              </div>
+            </div>
+
+            <!-- 步驟 ②：把剩下的兩段平分成一樣長（拖動平衡手把 或 點擊一鍵平分） -->
+            <div class="bg-white rounded-2xl border-2 ${state.s3RemConfirmed ? "border-blue-300" : "border-slate-200 opacity-70"} p-3 sm:p-3.5 shadow-sm flex flex-col gap-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-black text-slate-800">
+                  ② 把剩下的「<span class="text-indigo-700">${state.s3RemConfirmed ? p.remTotal + " 元" : "兩段總價"}</span>」平分成 2 份一樣長
+                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button
+                    id="btn-s3-auto-split"
+                    type="button"
+                    ${!state.s3RemConfirmed ? "disabled" : ""}
+                    class="tap-target px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 active:scale-95 text-white font-black text-xs sm:text-sm shadow transition flex items-center gap-1"
+                  >
+                    <span>⚖️</span><span>一鍵平分成 2 份</span>
+                  </button>
+                  <button
+                    id="s3-single-box"
+                    type="button"
+                    class="tap-target px-3 py-1 rounded-xl border-2 font-black text-xs sm:text-sm tabular-nums transition flex items-center gap-1 ${isSingleActive ? "bg-blue-100 border-blue-600 text-blue-900 ring-4 ring-blue-200" : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800"}"
+                  >
+                    <span>單點一份：</span>
+                    <span id="s3-single-num" class="text-base">${state.s3UserSingle !== null ? state.s3UserSingle : "？"}</span>
+                    <span>元 ⌨️</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 可拖曳平衡分割軌道（原地更新，超順滑！） -->
+              <div class="px-2 sm:px-3">
+                <div id="s3-split-track" class="touch-none-el relative w-full h-14 sm:h-16 rounded-xl bg-slate-100 border-2 overflow-visible cursor-pointer select-none shadow-inner" style="border-color:#94a3b8;">
+                  <!-- 10 等分輔助灰實線 (#94a3b8) -->
+                  <div class="absolute inset-0 pointer-events-none rounded-[10px] overflow-hidden opacity-35" style="display:grid; grid-template-columns: repeat(10, minmax(0, 1fr));">
+                    ${Array.from({ length: 10 }, (_, i) => `
+                      <div style="border-right: ${i < 9 ? "1px solid #94a3b8" : "none"};" class="h-full"></div>
+                    `).join("")}
+                  </div>
+
+                  <!-- 左份（單點） -->
+                  <div id="s3-split-left-bar" class="absolute left-0 top-0 bottom-0 bg-blue-600 text-white rounded-l-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1">
+                    <span class="text-[10px] sm:text-xs font-bold opacity-90 truncate">左份（單點）</span>
+                    <span id="s3-split-left-val" class="text-sm sm:text-base font-black tabular-nums"></span>
+                  </div>
+
+                  <!-- 右份（套餐底價） -->
+                  <div id="s3-split-right-bar" class="absolute top-0 bottom-0 bg-purple-600 text-white rounded-r-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1" style="border-left: 2px solid #94a3b8;">
+                    <span class="text-[10px] sm:text-xs font-bold opacity-90 truncate">右份（套餐底價）</span>
+                    <span id="s3-split-right-val" class="text-sm sm:text-base font-black tabular-nums"></span>
+                  </div>
+
+                  <!-- 平衡分割手把 -->
+                  <div id="s3-split-thumb" class="touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 border-slate-800 shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20">
+                    <span class="text-base font-black text-slate-800 pointer-events-none">↔</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 平衡狀態文字 + 選填套餐反推觀察 -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold px-2 sm:px-3">
+                <span id="s3-split-status"></span>
+                ${state.s3UserSingle === p.single ? `
+                  <button id="s3-combo-bonus-btn" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-300 text-purple-900 font-extrabold text-xs flex items-center gap-1">
+                    <span>✨ 選填・那套餐一份是：</span>
+                    <span class="tabular-nums font-black">${state.s3UserCombo !== null ? state.s3UserCombo + " 元" : "？ 元 ⌨️"}</span>
+                  </button>
+                ` : `<span class="text-slate-400">找出單點後，還能順便確認套餐價格喔</span>`}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      `;
+
+      bindStage3Interactions();
+      updateStage3Visuals();
+    }
+
+    function updateStage3Visuals() {
+      const p = state.s3Problem;
+      if (!p) return;
+
+      const remNum = document.getElementById("s3-rem-num");
+      if (remNum) remNum.textContent = state.s3UserRem !== null ? state.s3UserRem : "？";
+
+      const singleNum = document.getElementById("s3-single-num");
+      if (singleNum) singleNum.textContent = state.s3UserSingle !== null ? state.s3UserSingle : "？";
+
+      const leftBar = document.getElementById("s3-split-left-bar");
+      const rightBar = document.getElementById("s3-split-right-bar");
+      const leftValEl = document.getElementById("s3-split-left-val");
+      const rightValEl = document.getElementById("s3-split-right-val");
+      const thumb = document.getElementById("s3-split-thumb");
+      const status = document.getElementById("s3-split-status");
+
+      if (!leftBar || !rightBar || !thumb) return;
+
+      if (!state.s3RemConfirmed) {
+        leftBar.style.width = "50%";
+        rightBar.style.left = "50%";
+        rightBar.style.width = "50%";
+        leftBar.className = "absolute left-0 top-0 bottom-0 bg-slate-300 text-slate-600 rounded-l-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1";
+        rightBar.className = "absolute top-0 bottom-0 bg-slate-200 text-slate-600 rounded-r-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1";
+        if (leftValEl) leftValEl.textContent = "？元";
+        if (rightValEl) rightValEl.textContent = "？元";
+        thumb.style.left = "50%";
+        thumb.style.opacity = "0.3";
+        thumb.style.cursor = "not-allowed";
+        if (status) {
+          status.textContent = "完成步驟 ①（拿掉加價並確認剩餘總價）後解鎖平分條";
+          status.className = "text-slate-500 font-bold";
+        }
+        return;
+      }
+
+      const leftVal = state.s3SplitLeft;
+      const rightVal = p.remTotal - leftVal;
+      const leftPct = (leftVal / p.remTotal) * 100;
+      const isBalanced = leftVal === rightVal;
+
+      leftBar.style.width = `${leftPct}%`;
+      rightBar.style.left = `${leftPct}%`;
+      rightBar.style.width = `${100 - leftPct}%`;
+      leftBar.className = `absolute left-0 top-0 bottom-0 ${isBalanced ? "bg-blue-600" : "bg-blue-400"} text-white rounded-l-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1`;
+      rightBar.className = `absolute top-0 bottom-0 ${isBalanced ? "bg-purple-600" : "bg-purple-400"} text-white rounded-r-[10px] flex flex-col items-center justify-center pointer-events-none overflow-hidden px-1`;
+
+      if (leftValEl) leftValEl.textContent = leftPct >= 14 ? `${leftVal} 元` : "";
+      if (rightValEl) rightValEl.textContent = (100 - leftPct) >= 14 ? `${rightVal} 元` : "";
+
+      thumb.style.left = `${leftPct}%`;
+      thumb.style.opacity = "1";
+      thumb.style.cursor = "grab";
+      thumb.className = `touch-none-el absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-12 h-12 rounded-full bg-white border-4 ${isBalanced ? "border-emerald-600" : "border-slate-800"} shadow-xl flex items-center justify-center cursor-grab active:cursor-grabbing z-20`;
+
+      if (status) {
+        if (isBalanced) {
+          status.textContent = `✨ 兩段一樣長了！每一份單點都是 ${leftVal} 元！`;
+          status.className = "text-emerald-700 font-black";
+        } else if (leftVal < rightVal) {
+          status.textContent = "👉 左份比較短，把圓形手把往右拉一點讓兩邊一樣長！";
+          status.className = "text-amber-700 font-extrabold";
+        } else {
+          status.textContent = "👈 左份比較長，把圓形手把往左拉一點讓兩邊一樣長！";
+          status.className = "text-amber-700 font-extrabold";
+        }
+      }
+    }
+
+    function bindStage3Interactions() {
+      const p = state.s3Problem;
+
+      const removeBtn = document.getElementById("btn-s3-remove-diff");
+      if (removeBtn) {
+        removeBtn.addEventListener("click", () => {
+          pushHistorySnapshot();
+          state.s3DiffRemoved = true;
+          state.s3ActiveField = "rem";
+          logEvent("tap", "btn_s3_remove_diff", `removed_${p.diff}`);
+          clearHintsAndFeedback();
+          showBanner(`✂️ 已拿掉多出來的加價 ${p.diff} 元！請點選「剩下兩段總價：？ 元 ⌨️」填入剩下的錢吧！`, "hint");
+          renderStage3Workspace();
+          renderBottomDock();
+          renderSyncCards();
+          renderObservationTable();
+        });
+      }
+
+      const remBox = document.getElementById("s3-rem-box");
+      if (remBox) {
+        remBox.addEventListener("click", () => {
+          state.s3ActiveField = "rem";
+          logEvent("tap", "s3_open_keypad_rem", "rem");
+          renderStage3Workspace();
+          renderBottomDock();
+          openKeypadModal("s3_rem");
+        });
+      }
+
+      const autoSplitBtn = document.getElementById("btn-s3-auto-split");
+      if (autoSplitBtn) {
+        autoSplitBtn.addEventListener("click", () => {
+          if (!state.s3RemConfirmed) return;
+          pushHistorySnapshot();
+          state.s3SplitLeft = p.single;
+          state.s3SplitConfirmed = true;
+          state.s3UserSingle = p.single;
+          state.s3ActiveField = "single";
+          logEvent("tap", "btn_s3_auto_split", `single_${p.single}`);
+          clearHintsAndFeedback();
+          showBanner(`⚖️ 已平分成兩份一樣長！每一份單點都是 ${p.single} 元！按下綠色「檢查推論結果」回顧吧！`, "success");
+          renderStage3Workspace();
+          renderBottomDock();
+          renderSyncCards();
+          renderObservationTable();
+        });
+      }
+
+      const singleBox = document.getElementById("s3-single-box");
+      if (singleBox) {
+        singleBox.addEventListener("click", () => {
+          state.s3ActiveField = "single";
+          logEvent("tap", "s3_open_keypad_single", "single");
+          renderStage3Workspace();
+          renderBottomDock();
+          openKeypadModal("s3_single");
+        });
+      }
+
+      const comboBonusBtn = document.getElementById("s3-combo-bonus-btn");
+      if (comboBonusBtn) {
+        comboBonusBtn.addEventListener("click", () => {
+          state.s3ActiveField = "combo";
+          logEvent("tap", "s3_open_keypad_combo", "combo");
+          openKeypadModal("s3_combo");
+        });
+      }
+
+      // 平衡分割拉桿拖曳（原地更新 DOM，手感順滑不卡頓）
+      const track = document.getElementById("s3-split-track");
+      if (!track) return;
+
+      let activePointer = null;
+      let startPerf = 0;
+
+      const calcSplitFromX = (clientX) => {
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+        const snapped = Math.round((ratio * p.remTotal) / 10) * 10;
+        return Math.max(10, Math.min(p.remTotal - 10, snapped));
+      };
+
+      track.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        clearHintsAndFeedback();
+        if (!state.s3RemConfirmed) {
+          showBanner("先完成步驟 ①（拿掉加價並填入剩下總價），就能拖拉平衡條喔！", "hint");
+          glowEl(state.s3DiffRemoved ? "s3-rem-box" : "btn-s3-remove-diff");
+          return;
+        }
+        pushHistorySnapshot();
+        activePointer = e.pointerId;
+        startPerf = performance.now();
+        state.s3SplitLeft = calcSplitFromX(e.clientX);
+        state.s3ActiveField = "single";
+        if (state.s3SplitLeft === p.single) {
+          state.s3SplitConfirmed = true;
+          state.s3UserSingle = p.single;
+        }
+        logEvent("drag_start", "s3_split_slider", `left_${state.s3SplitLeft}`, startPerf);
+        renderLiveSyncAndStage();
+        try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      track.addEventListener("pointermove", (e) => {
+        if (activePointer !== e.pointerId) return;
+        e.preventDefault();
+        const nextVal = calcSplitFromX(e.clientX);
+        if (nextVal !== state.s3SplitLeft) {
+          state.s3SplitLeft = nextVal;
+          if (state.s3SplitLeft === p.single) {
+            state.s3SplitConfirmed = true;
+            state.s3UserSingle = p.single;
+          }
+          renderLiveSyncAndStage();
+        }
+      });
+
+      const endDrag = (e) => {
+        if (activePointer !== e.pointerId) return;
+        const endPerf = performance.now();
+        recordDragSpan(startPerf, endPerf, "s3_split_slider", `left_${state.s3SplitLeft}_target_${p.single}`);
+        if (state.s3SplitLeft === p.single) {
+          renderStage3Workspace();
+          renderBottomDock();
+        }
+        activePointer = null;
+      };
+
+      track.addEventListener("pointerup", endDrag);
+      track.addEventListener("pointercancel", endDrag);
+    }
+
+    // =========================================================================
+    // 底部教具列與檢核按鈕渲染
+    // =========================================================================
+    function renderBottomDock() {
+      const dock = document.getElementById("bottom-dock");
+      if (!dock) return;
+
+      if (state.stage === "1A" || state.stage === "1B") {
+        const is1B = state.stage === "1B";
+        const t = is1B ? STAGE_1B_TRIALS[state.trialIndex["1B"]] : STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        dock.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button id="btn-age-minus5" type="button" class="tap-target px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 font-black text-xs sm:text-sm text-slate-800">
+              －5 歲
+            </button>
+            <button id="btn-age-minus1" type="button" class="tap-target px-2.5 sm:px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border-2 border-blue-300 font-black text-xs sm:text-sm text-blue-900">
+              －1 歲
+            </button>
+            <button id="btn-age-plus1" type="button" class="tap-target px-2.5 sm:px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 border-2 border-purple-300 font-black text-xs sm:text-sm text-purple-900">
+              ＋1 歲
+            </button>
+            <button id="btn-age-plus5" type="button" class="tap-target px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 font-black text-xs sm:text-sm text-slate-800">
+              ＋5 歲
+            </button>
+            <button id="btn-auto-play" type="button" class="tap-target px-3 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 border-2 border-purple-300 font-black text-xs sm:text-sm text-purple-900 flex items-center gap-1">
+              <span>${state.autoPlayTimer ? "⏸️" : "▶️"}</span><span>${state.autoPlayTimer ? "停止變化" : "自動變化"}</span>
+            </button>
+            <button id="btn-record-obs" type="button" class="tap-target px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 font-black text-xs sm:text-sm text-amber-950 flex items-center gap-1">
+              <span>📝</span><span>記一筆觀察</span>
+            </button>
+          </div>
+          <button id="btn-dock-verify" type="button" class="tap-target px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm sm:text-base shadow-md transition flex items-center gap-1.5 ml-auto">
+            <span>✅</span><span>檢查這題</span>
+          </button>
+        `;
+
+        const shiftAges = (delta) => {
+          stopAutoPlay();
+          clearHintsAndFeedback();
+          if (!state.diffLocked) {
+            showBanner("先完成並鎖定「固定年齡差」，才能一起移動兩人的歲數喔！", "hint");
+            glowEl("s1b-diff-btn");
+            return;
+          }
+          const nextY = Math.max(0, Math.min(AGE_SCALE_MAX - t.diff, state.youngerAge + delta));
+          if (nextY === state.youngerAge) return;
+          pushHistorySnapshot();
+          state.youngerAge = nextY;
+          state.olderAge = nextY + t.diff;
+          logEvent("tap", `btn_age_${delta > 0 ? "plus" : "minus"}${Math.abs(delta)}`, `o_${state.olderAge}_y_${state.youngerAge}`);
+          renderLiveSyncAndStage();
+        };
+
+        document.getElementById("btn-age-minus5").addEventListener("click", () => shiftAges(-5));
+        document.getElementById("btn-age-minus1").addEventListener("click", () => shiftAges(-1));
+        document.getElementById("btn-age-plus1").addEventListener("click", () => shiftAges(1));
+        document.getElementById("btn-age-plus5").addEventListener("click", () => shiftAges(5));
+        document.getElementById("btn-auto-play").addEventListener("click", toggleAgeAutoPlay);
+        document.getElementById("btn-record-obs").addEventListener("click", () => recordCurrentObservation("manual"));
+        document.getElementById("btn-dock-verify").addEventListener("click", verifyCurrentStage);
+
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        dock.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button id="btn-s2-m10" type="button" class="tap-target px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 font-black text-xs sm:text-sm text-slate-800">－10 元</button>
+            <button id="btn-s2-m5" type="button" class="tap-target px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border-2 border-blue-300 font-black text-xs sm:text-sm text-blue-900">－5 元</button>
+            <button id="btn-s2-p5" type="button" class="tap-target px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 border-2 border-purple-300 font-black text-xs sm:text-sm text-purple-900">＋5 元</button>
+            <button id="btn-s2-p10" type="button" class="tap-target px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 font-black text-xs sm:text-sm text-slate-800">＋10 元</button>
+            <button id="btn-record-obs" type="button" class="tap-target px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 font-black text-xs sm:text-sm text-amber-950 flex items-center gap-1">
+              <span>📝</span><span>記一筆觀察</span>
+            </button>
+          </div>
+          <button id="btn-dock-verify" type="button" class="tap-target px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm sm:text-base shadow-md transition flex items-center gap-1.5 ml-auto">
+            <span>✅</span><span>檢查這題</span>
+          </button>
+        `;
+
+        const shiftPrice = (delta) => {
+          clearHintsAndFeedback();
+          const next = Math.max(0, Math.min(t.maxScale - t.upgradeFee, state.s2Single + delta));
+          if (next === state.s2Single) return;
+          pushHistorySnapshot();
+          state.s2Single = next;
+          logEvent("tap", `btn_s2_${delta > 0 ? "p" : "m"}${Math.abs(delta)}`, `single_${state.s2Single}_combo_${state.s2Single + t.upgradeFee}`);
+          renderLiveSyncAndStage();
+        };
+
+        document.getElementById("btn-s2-m10").addEventListener("click", () => shiftPrice(-10));
+        document.getElementById("btn-s2-m5").addEventListener("click", () => shiftPrice(-5));
+        document.getElementById("btn-s2-p5").addEventListener("click", () => shiftPrice(5));
+        document.getElementById("btn-s2-p10").addEventListener("click", () => shiftPrice(10));
+        document.getElementById("btn-record-obs").addEventListener("click", () => recordCurrentObservation("manual"));
+        document.getElementById("btn-dock-verify").addEventListener("click", verifyCurrentStage);
+
+      } else if (state.stage === "3") {
+        const fieldLabel = state.s3ActiveField === "rem"
+          ? "剩餘兩段總價"
+          : (state.s3ActiveField === "combo" ? "套餐一份" : "單點一份");
+        const fieldColor = state.s3ActiveField === "rem"
+          ? "bg-amber-100 text-amber-950 border-amber-300"
+          : (state.s3ActiveField === "combo" ? "bg-purple-100 text-purple-900 border-purple-300" : "bg-blue-100 text-blue-900 border-blue-300");
+
+        dock.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-1.5 rounded-xl text-xs font-black border ${fieldColor}">
+              目前輸入：${fieldLabel}
+            </span>
+            <button id="btn-open-keypad" type="button" class="tap-target px-3 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border-2 border-indigo-300 font-extrabold text-xs sm:text-sm flex items-center gap-1">
+              <span>🔢</span><span>開啟數字鍵盤</span>
+            </button>
+          </div>
+          <button id="btn-dock-verify" type="button" class="tap-target px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm sm:text-base shadow-md transition flex items-center gap-1.5 ml-auto">
+            <span>✅</span><span>檢查推論結果</span>
+          </button>
+        `;
+
+        document.getElementById("btn-open-keypad").addEventListener("click", () => {
+          const targetMap = { rem: "s3_rem", single: "s3_single", combo: "s3_combo" };
+          openKeypadModal(targetMap[state.s3ActiveField] || "s3_rem");
+        });
+        document.getElementById("btn-dock-verify").addEventListener("click", verifyCurrentStage);
+      }
+    }
+
+    // =========================================================================
+    // 答案檢核與高對比討論彈窗
+    // =========================================================================
+    function verifyCurrentStage() {
+      stopAutoPlay();
+      clearHintsAndFeedback();
+
+      if (state.stage === "1A") {
+        const t = STAGE_1A_TRIALS[state.trialIndex["1A"]];
+        const ok = state.youngerAge === t.targetYounger && state.olderAge === t.targetOlder;
+        finalizeAndStoreRecord(ok, `y=${state.youngerAge},o=${state.olderAge},targetY=${t.targetYounger}`);
+
+        if (ok) {
+          recordCurrentObservation("auto");
+          openSuccessModal({
+            praise: t.praise,
+            diffText: `🔒 年齡差固定不變：${t.diff} 歲`,
+            topName: `${t.olderIcon} ${t.olderLabel}`,
+            botName: `${t.youngerIcon} ${t.youngerLabel}`,
+            baseVal: state.youngerAge,
+            diffVal: t.diff,
+            baseText: `${state.youngerAge} 歲`,
+            diffTextBar: `差 ${t.diff}`,
+            maxVal: state.olderAge,
+            extraNote: "",
+            reflection: "看看左側表格的紀錄！不管兩人幾歲，綠色那段永遠都一樣長。說說看，你會怎麼寫出自己的算式來找到另一人的年齡？",
+            nextLabel: state.trialIndex["1A"] < STAGE_1A_TRIALS.length - 1 ? "🚀 下一題" : "🚀 進入 1B 進階年齡"
+          });
+        } else {
+          showBanner(
+            t.giveSide === "younger"
+              ? `目前${t.youngerLabel}是 ${state.youngerAge} 歲，請拖曳到 ${t.targetYounger} 歲再檢查喔！`
+              : `目前${t.olderLabel}是 ${state.olderAge} 歲，請拖曳到 ${t.targetOlder} 歲再檢查喔！`,
+            "encourage"
+          );
+        }
+      } else if (state.stage === "1B") {
+        const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+        const ok = state.diffLocked && state.youngerAge === t.targetYounger && state.olderAge === t.targetOlder;
+        finalizeAndStoreRecord(ok, `locked=${state.diffLocked},y=${state.youngerAge},o=${state.olderAge},shift=${t.shiftYears}`);
+
+        if (!state.diffLocked) {
+          showBanner(`我們先完成第一步：點選「📏 年齡差」找出兩人差幾歲，再按「🔒 固定年齡差」喔！`, "encourage");
+          glowEl("s1b-diff-btn");
+        } else if (ok) {
+          recordCurrentObservation("auto");
+          const shiftText = t.shiftYears > 0 ? `${t.shiftYears} 年後` : `${Math.abs(t.shiftYears)} 年前`;
+          openSuccessModal({
+            praise: t.praise,
+            diffText: `🔒 ${shiftText}・年齡差依舊固定：${t.diff} 歲`,
+            topName: `${t.olderIcon} ${t.olderLabel}`,
+            botName: `${t.youngerIcon} ${t.youngerLabel}`,
+            baseVal: state.youngerAge,
+            diffVal: t.diff,
+            baseText: `${state.youngerAge} 歲`,
+            diffTextBar: `差 ${t.diff}`,
+            maxVal: state.olderAge,
+            extraNote: `今年：${t.olderLabel} ${t.initOlder} 歲・${t.youngerLabel} ${t.initYounger} 歲 → ${shiftText}：${t.olderLabel} ${state.olderAge} 歲・${t.youngerLabel} ${state.youngerAge} 歲`,
+            reflection: `過了「${shiftText}」後，兩人各改變了 ${Math.abs(t.shiftYears)} 歲，但差值有變嗎？說說看你會怎麼算出答案！`,
+            nextLabel: state.trialIndex["1B"] < STAGE_1B_TRIALS.length - 1 ? "🚀 下一題" : "🚀 進入 2 單點與套餐"
+          });
+        } else {
+          const shiftLabel = t.shiftYears > 0 ? `${t.shiftYears} 年後（${t.olderLabel} ${t.targetOlder} 歲）` : `${Math.abs(t.shiftYears)} 年前（${t.olderLabel} ${t.targetOlder} 歲）`;
+          showBanner(`固定差 ${t.diff} 歲鎖對了！現在拖曳任一條線段移到 ${shiftLabel} 再按檢查喔！`, "encourage");
+        }
+      } else if (state.stage === "2") {
+        const t = STAGE_2_TRIALS[state.trialIndex["2"]];
+        const combo = state.s2Single + t.upgradeFee;
+        const ok = state.s2Single === t.targetSingle;
+        finalizeAndStoreRecord(ok, `single=${state.s2Single},combo=${combo},targetSingle=${t.targetSingle}`);
+
+        if (ok) {
+          recordCurrentObservation("auto");
+          openSuccessModal({
+            praise: t.praise,
+            diffText: `🔒 升級套餐固定多加：${t.upgradeFee} 元`,
+            topName: "🍱 套餐",
+            botName: `${t.storeIcon} 單點`,
+            baseVal: state.s2Single,
+            diffVal: t.upgradeFee,
+            baseText: `${state.s2Single} 元`,
+            diffTextBar: `加 ${t.upgradeFee}`,
+            maxVal: combo,
+            extraNote: `對照左側表格：每個餐點的單點與套餐價格不同，但中間固定加價都是 ${t.upgradeFee} 元`,
+            reflection: "觀察不同餐點的價格變化！說說看，當你知道單點或套餐其中一個價格時，怎麼用算式找出另一個價格？",
+            nextLabel: state.trialIndex["2"] < STAGE_2_TRIALS.length - 1 ? "🚀 下一題" : "🚀 進入 3 總價推單點"
+          });
+        } else {
+          showBanner(
+            t.giveSide === "single"
+              ? `目前單點是 ${state.s2Single} 元，請移到 ${t.targetSingle} 元觀察它的套餐價格喔！`
+              : `目前套餐是 ${combo} 元，請拖曳紫色手把讓套餐停在 ${t.targetCombo} 元喔！`,
+            "encourage"
+          );
+        }
+      } else if (state.stage === "3") {
+        const p = state.s3Problem;
+        const sc = p.scenario;
+        const ok = state.s3DiffRemoved && state.s3RemConfirmed && state.s3UserSingle === p.single;
+        finalizeAndStoreRecord(ok, `removed=${state.s3DiffRemoved},rem=${state.s3UserRem},single=${state.s3UserSingle},targetSingle=${p.single}`);
+
+        if (!state.s3DiffRemoved) {
+          showBanner(`我們先看步驟 ①：按「✂️ 拿掉加價 ${p.diff} 元」，讓單點和套餐變得一樣長喔！`, "encourage");
+          glowEl("btn-s3-remove-diff");
+        } else if (!state.s3RemConfirmed) {
+          state.s3ActiveField = "rem";
+          renderStage3Workspace();
+          renderBottomDock();
+          glowEl("s3-rem-box");
+          showBanner(`先點擊「剩下兩段總價：？ 元 ⌨️」，填入從總價 ${p.total} 元拿掉加價 ${p.diff} 元後的金額喔！`, "encourage");
+        } else if (ok) {
+          openSuccessModal({
+            praise: `你先拿掉多出來的加價 ${p.diff} 元找出剩下 ${p.remTotal} 元，再平分成兩份一樣長找到單點 ${p.single} 元，解題非常有條理！`,
+            diffText: `🔒 單點 ${p.single} 元・套餐 ${p.combo} 元（固定差 ${p.diff} 元）`,
+            topName: "🍱 套餐",
+            botName: `${sc.icon} 單點`,
+            baseVal: p.single,
+            diffVal: p.diff,
+            baseText: `${p.single} 元`,
+            diffTextBar: `加 ${p.diff}`,
+            maxVal: p.combo,
+            extraNote: `把這兩份再合回原本總價：單點 ${p.single} 元與套餐 ${p.combo} 元合起來剛好是 ${p.total} 元`,
+            reflection: "回想剛才做的兩個動作：「先拿掉加價」再「平分成兩份」！說說看，你會怎麼寫出兩個算式把這個方法記下來？",
+            nextLabel: "🎲 挑戰下一題"
+          });
+        } else {
+          state.s3ActiveField = "single";
+          renderStage3Workspace();
+          renderBottomDock();
+          glowEl("s3-single-box");
+          showBanner(`拿掉加價後剩下 ${p.remTotal} 元對了！現在拖動平衡手把（或點一鍵平分），再輸入單點一份的價錢喔！`, "encourage");
+        }
+      }
+    }
+
+    function openSuccessModal(cfg) {
+      document.getElementById("modal-praise").textContent = cfg.praise;
+      document.getElementById("modal-diff-text").textContent = cfg.diffText;
+      document.getElementById("modal-top-name").textContent = cfg.topName;
+      document.getElementById("modal-bot-name").textContent = cfg.botName;
+
+      const basePct = (cfg.baseVal / cfg.maxVal) * 100;
+      const diffPct = (cfg.diffVal / cfg.maxVal) * 100;
+      document.getElementById("modal-bar-top-base").style.width = `${basePct}%`;
+      document.getElementById("modal-bar-top-base").textContent = cfg.baseText;
+      document.getElementById("modal-bar-top-diff").style.width = `${diffPct}%`;
+      document.getElementById("modal-bar-top-diff").textContent = cfg.diffTextBar;
+      document.getElementById("modal-bar-bot").style.width = `${basePct}%`;
+      document.getElementById("modal-bar-bot").textContent = cfg.baseText;
+
+      const extraEl = document.getElementById("modal-extra-note");
+      if (cfg.extraNote) {
+        extraEl.textContent = cfg.extraNote;
+        extraEl.classList.remove("hidden");
+      } else {
+        extraEl.classList.add("hidden");
+      }
+
+      document.getElementById("modal-reflection").textContent = cfg.reflection;
+      document.getElementById("btn-modal-next").textContent = cfg.nextLabel;
+      document.getElementById("success-modal").classList.remove("hidden");
+    }
+
+    function goNextTrialOrStage() {
+      document.getElementById("success-modal").classList.add("hidden");
+      if (state.stage === "1A") {
+        if (state.trialIndex["1A"] < STAGE_1A_TRIALS.length - 1) {
+          state.trialIndex["1A"] += 1;
+          loadCurrentTrial();
+        } else {
+          switchStage("1B");
+        }
+      } else if (state.stage === "1B") {
+        if (state.trialIndex["1B"] < STAGE_1B_TRIALS.length - 1) {
+          state.trialIndex["1B"] += 1;
+          loadCurrentTrial();
+        } else {
+          switchStage("2");
+        }
+      } else if (state.stage === "2") {
+        if (state.trialIndex["2"] < STAGE_2_TRIALS.length - 1) {
+          state.trialIndex["2"] += 1;
+          loadCurrentTrial();
+        } else {
+          switchStage("3");
+        }
+      } else if (state.stage === "3") {
+        state.trialIndex["3"] += 1;
+        loadCurrentTrial();
+      }
+    }
+
+    // =========================================================================
+    // 觸控數字鍵盤控制（共用：1B 年齡差 / 階段 3 剩餘總價、單點、套餐）
+    // =========================================================================
+    let activeKeypadTarget = "s1b_diff";
+
+    function openKeypadModal(target) {
+      activeKeypadTarget = target;
+      const lbl = document.getElementById("keypad-target-label");
+
+      if (target === "s1b_diff") {
+        lbl.textContent = "🔢 輸入兩人「相差幾歲」";
+        state.keypadBuffer = state.s1bUserDiff !== null ? String(state.s1bUserDiff) : "";
+      } else if (target === "s3_rem") {
+        lbl.textContent = "🔢 輸入「拿掉加價後剩下的總價」";
+        state.keypadBuffer = state.s3UserRem !== null ? String(state.s3UserRem) : "";
+      } else if (target === "s3_single") {
+        lbl.textContent = "🔢 輸入「單點一份」價錢";
+        state.keypadBuffer = state.s3UserSingle !== null ? String(state.s3UserSingle) : "";
+      } else if (target === "s3_combo") {
+        lbl.textContent = "🔢 輸入「套餐一份」價錢（選填）";
+        state.keypadBuffer = state.s3UserCombo !== null ? String(state.s3UserCombo) : "";
+      }
+
+      document.getElementById("keypad-display").textContent = state.keypadBuffer || "0";
+      document.getElementById("keypad-modal").classList.remove("hidden");
+    }
+
+    function closeKeypadModal() {
+      document.getElementById("keypad-modal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 教師隱藏備援面板（手動補傳 / UTF-8 BOM CSV 匯出 / 切換模式 / 清除）
+    // =========================================================================
+    function openTeacherPanel() {
+      const records = loadStoredRecords();
+      const unsynced = records.filter(r => !r.synced).length;
+
+      document.getElementById("tp-student-status").textContent =
+        state.mode === "formal" ? `正式・${state.studentId}` : "👀 訪客模式";
+      document.getElementById("tp-total-records").textContent = records.length;
+      document.getElementById("tp-unsynced-records").textContent = unsynced;
+      document.getElementById("tp-gas-status").textContent = GAS_WEB_APP_URL.trim()
+        ? `🌐 GAS 試算表網址已設定（${navigator.onLine ? "目前連線中" : "目前離線中"}）`
+        : "💾 目前 GAS_WEB_APP_URL 為空：採純本機儲存，可隨時匯出 CSV。";
+
+      document.getElementById("tp-action-msg").classList.add("hidden");
+      document.getElementById("tp-clear-confirm-box").classList.add("hidden");
+      document.getElementById("teacher-panel-modal").classList.remove("hidden");
+    }
+
+    function showTeacherMsg(msg) {
+      const box = document.getElementById("tp-action-msg");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function exportRecordsAsCSV() {
+      const records = loadStoredRecords();
+      if (records.length === 0) {
+        showTeacherMsg("目前本機尚無正式研究紀錄可匯出喔！");
+        return;
+      }
+
+      const headers = [
+        "timestamp",
+        "student_id",
+        "unit_mode",
+        "trial_id",
+        "total_rt_ms",
+        "first_action_latency_ms",
+        "drag_count",
+        "avg_drag_ms",
+        "max_pause_ms",
+        "undo_count",
+        "reset_count",
+        "prediction_choice",
+        "is_correct",
+        "event_log_json"
+      ];
+
+      const escapeCsv = (val) => {
+        const str = val === null || val === undefined ? "" : String(val);
+        return `"${str.replace(/"/g, '""')}"`;
+      };
+
+      const lines = [
+        headers.join(","),
+        ...records.map(r => headers.map(h => escapeCsv(r[h])).join(","))
+      ];
+
+      // 加上 UTF-8 BOM (\uFEFF)，確保 Microsoft Excel 開啟繁體中文不亂碼
+      const csvContent = "\uFEFF" + lines.join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `ConstantDiff_LogRT_${dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showTeacherMsg(`✅ 已成功匯出 ${records.length} 筆研究紀錄（含 UTF-8 BOM）！`);
+    }
+
+    // =========================================================================
+    // 全域事件初始化綁定
+    // =========================================================================
+    function initApp() {
+      const loginOverlay = document.getElementById("login-overlay");
+      const studentInput = document.getElementById("input-student-id");
+      const loginError = document.getElementById("login-error-msg");
+      const userBadge = document.getElementById("header-user-badge");
+
+      const enterFormalMode = () => {
+        const code = studentInput.value.trim();
+        if (!code) {
+          loginError.classList.remove("hidden");
+          studentInput.focus();
+          return;
+        }
+        loginError.classList.add("hidden");
+        state.mode = "formal";
+        state.studentId = code;
+        userBadge.textContent = `🪪 學生：${code}`;
+        userBadge.className = "text-[11px] font-extrabold text-blue-700";
+        loginOverlay.classList.add("hidden");
+        loadCurrentTrial();
+      };
+
+      document.getElementById("btn-start-formal").addEventListener("click", enterFormalMode);
+      studentInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") enterFormalMode();
+      });
+
+      document.getElementById("btn-start-guest").addEventListener("click", () => {
+        loginError.classList.add("hidden");
+        state.mode = "guest";
+        state.studentId = "";
+        userBadge.textContent = "👀 訪客模式（不紀錄）";
+        userBadge.className = "text-[11px] font-bold text-slate-500";
+        loginOverlay.classList.add("hidden");
+        loadCurrentTrial();
+      });
+
+      // 階段頁籤切換
+      document.querySelectorAll(".stage-tab").forEach(tab => {
+        tab.addEventListener("click", () => switchStage(tab.dataset.stage));
+      });
+
+      // 頂部功能按鈕
+      document.getElementById("btn-hint").addEventListener("click", triggerScaffoldHint);
+      document.getElementById("btn-undo").addEventListener("click", performUndo);
+      document.getElementById("btn-reset").addEventListener("click", performReset);
+      document.getElementById("btn-close-banner").addEventListener("click", () => {
+        document.getElementById("feedback-banner").classList.add("hidden");
+      });
+
+      // 左側上下題切換與清空觀察表
+      document.getElementById("btn-prev-trial").addEventListener("click", () => {
+        if (state.stage === "3") return;
+        if (state.trialIndex[state.stage] > 0) {
+          state.trialIndex[state.stage] -= 1;
+          loadCurrentTrial();
+        }
+      });
+      document.getElementById("btn-next-trial").addEventListener("click", goNextTrialOrStage);
+      document.getElementById("btn-clear-table").addEventListener("click", () => {
+        if (state.obsTables[state.stage]) {
+          state.obsTables[state.stage] = [];
+          renderObservationTable();
+        }
+      });
+
+      // 答對彈窗按鈕
+      document.getElementById("btn-modal-back").addEventListener("click", () => {
+        document.getElementById("success-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-modal-next").addEventListener("click", goNextTrialOrStage);
+
+      // 觸控數字鍵盤事件
+      document.getElementById("btn-keypad-close").addEventListener("click", closeKeypadModal);
+      document.querySelectorAll(".kp-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.key;
+          if (key === "clear") {
+            state.keypadBuffer = "";
+          } else if (key === "back") {
+            state.keypadBuffer = state.keypadBuffer.slice(0, -1);
+          } else if (state.keypadBuffer.length < 4) {
+            state.keypadBuffer = state.keypadBuffer === "0" ? key : state.keypadBuffer + key;
+          }
+          document.getElementById("keypad-display").textContent = state.keypadBuffer || "0";
+        });
+      });
+
+      document.getElementById("btn-keypad-confirm").addEventListener("click", () => {
+        pushHistorySnapshot();
+        const num = state.keypadBuffer === "" ? 0 : Number(state.keypadBuffer);
+        closeKeypadModal();
+
+        if (activeKeypadTarget === "s1b_diff") {
+          state.s1bUserDiff = num;
+          logEvent("tap", "keypad_confirm_s1b_diff", `val_${num}`);
+          renderLiveSyncAndStage();
+          const t = STAGE_1B_TRIALS[state.trialIndex["1B"]];
+          if (num === t.diff) {
+            glowEl("btn-s1b-lock");
+            showBanner(`👍 數得很好！相差 ${num} 歲！接著請按「🔒 固定年齡差」鎖定它！`, "success");
+          }
+        } else if (activeKeypadTarget === "s3_rem") {
+          state.s3UserRem = num;
+          const p = state.s3Problem;
+          logEvent("tap", "keypad_confirm_s3_rem", `val_${num}`);
+          if (num === p.remTotal) {
+            state.s3RemConfirmed = true;
+            state.s3ActiveField = "single";
+            showBanner(`👍 算得很準！拿掉加價後剩下 ${num} 元！接著在步驟 ② 拖拉平衡手把（或點一鍵平分）找出單點價錢！`, "success");
+          } else {
+            showBanner(`再看看原本總價 ${p.total} 元，拿掉加價 ${p.diff} 元後應該還剩下多少呢？`, "encourage");
+          }
+          renderAll();
+        } else if (activeKeypadTarget === "s3_single") {
+          state.s3UserSingle = num;
+          const p = state.s3Problem;
+          logEvent("tap", "keypad_confirm_s3_single", `val_${num}`);
+          if (num === p.single) {
+            state.s3SplitLeft = p.single;
+            state.s3SplitConfirmed = true;
+            showBanner(`✨ 找到了！單點一份是 ${num} 元！可以按「檢查推論結果」回顧完整線段圖囉！`, "success");
+          }
+          renderAll();
+        } else if (activeKeypadTarget === "s3_combo") {
+          state.s3UserCombo = num;
+          logEvent("tap", "keypad_confirm_s3_combo", `val_${num}`);
+          renderAll();
+        }
+      });
+
+      // 教師隱藏入口：2.5 秒內連點左上角標題 5 次
+      let secretClicks = [];
+      document.getElementById("teacher-secret-trigger").addEventListener("click", () => {
+        const now = Date.now();
+        secretClicks.push(now);
+        secretClicks = secretClicks.filter(t => now - t <= 2500);
+        if (secretClicks.length >= 5) {
+          secretClicks = [];
+          openTeacherPanel();
+        }
+      });
+
+      // 教師備援面板按鈕
+      document.getElementById("btn-close-teacher-panel").addEventListener("click", () => {
+        document.getElementById("teacher-panel-modal").classList.add("hidden");
+      });
+
+      document.getElementById("btn-tp-sync").addEventListener("click", async () => {
+        if (!GAS_WEB_APP_URL.trim()) {
+          showTeacherMsg("⚠️ 尚未在程式碼最上方填寫 GAS_WEB_APP_URL，目前僅存於本機。");
+          return;
+        }
+        const res = await syncUnsyncedRecords();
+        openTeacherPanel();
+        showTeacherMsg(res.attempted === 0
+          ? "✅ 所有紀錄皆已同步完成！"
+          : `☁️ 已送出 ${res.sent} / ${res.attempted} 筆待同步紀錄至 Google 試算表！`);
+      });
+
+      document.getElementById("btn-tp-export").addEventListener("click", exportRecordsAsCSV);
+
+      document.getElementById("btn-tp-switch-user").addEventListener("click", () => {
+        document.getElementById("teacher-panel-modal").classList.add("hidden");
+        studentInput.value = state.studentId;
+        loginOverlay.classList.remove("hidden");
+      });
+
+      document.getElementById("btn-tp-clear-step1").addEventListener("click", () => {
+        document.getElementById("tp-clear-confirm-box").classList.remove("hidden");
+      });
+      document.getElementById("btn-tp-clear-cancel").addEventListener("click", () => {
+        document.getElementById("tp-clear-confirm-box").classList.add("hidden");
+      });
+      document.getElementById("btn-tp-clear-confirm").addEventListener("click", () => {
+        saveStoredRecords([]);
+        openTeacherPanel();
+        showTeacherMsg("🗑️ 已永久清除本機所有研究紀錄。");
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
